@@ -1,0 +1,361 @@
+---
+title: "Core Concepts in Simulation (R)"
+format:
+  html:
+    toc: true
+    code-fold: true
+    code-summary: "Show code"
+execute:
+  warning: false
+  message: false
+---
+
+## What simulation is (in plain language)
+
+Simulation is a way to answer questions like:
+
+-   “What are **possible outcomes** for an investment after 1 year?”
+-   “How likely is it that I **lose money**?”
+-   “What does a ‘bad but plausible’ outcome look like?”
+-   “How does the distribution change over **30 years**?”
+-   “What changes when two things move together (**correlation**)?”
+
+Instead of producing one forecast, we create **many plausible scenarios** (for example, 10,000) and look at the pattern of outcomes based on varying inputs.
+
+------------------------------------------------------------------------
+
+## Setup (run once)
+
+```{r}
+# Base R is enough for most of this file
+library(stats)
+library(graphics)
+
+# Make results repeatable (same random numbers each run)
+SEED <- 112358
+set.seed(SEED)
+
+# A small helper that summarizes a simulation in the same way every time
+summarize_sim <- function(final_values, initial_value = 1000) {
+  final_values <- as.numeric(final_values)
+  returns <- final_values / initial_value - 1
+
+  loss_prob <- mean(final_values < initial_value)
+  q55 <- as.numeric(quantile(returns, 0.55, names = FALSE))
+  q95 <- as.numeric(quantile(returns, 0.95, names = FALSE))
+
+  data.frame(
+    `Initial Value` = initial_value,
+    `Mean Final Value` = mean(final_values),
+    `Median Final Value` = median(final_values),
+    `Prob(Lose Money)` = loss_prob,
+    `55% Return Level` = q55,
+    `95% Return Level` = q95,
+    check.names = FALSE
+  )
+}
+```
+
+### What “55% and 95% level of return” means
+
+When we simulate many possible returns, we get a distribution.
+
+-   The **55% level of return** is the value where **55% of simulated returns are below it** (a percentile).
+-   The **95% level of return** is the value where **95% of simulated returns are below it**.
+
+We also report:
+
+-   **Probability of losing money** = fraction of simulations where the final value is below the initial value.
+
+------------------------------------------------------------------------
+
+# 1) One-year simulation (simple Normal returns)
+
+## The idea
+
+We start with an investment of \$1,000.
+
+We assume the **one-year return** is random, and we model it with a Normal distribution:
+
+-   average return (mean): 8.79%
+-   typical variability (standard deviation): 14.75%
+
+Then we simulate 10,000 possible one-year outcomes.
+
+## Simulate returns and final values
+
+```{r}
+n_sims <- 10000
+mu <- 0.0879
+sigma <- 0.1475
+
+P0 <- 1000
+r <- rnorm(n_sims, mean = mu, sd = sigma)
+P1 <- P0 * (1 + r)
+```
+
+## Summary: loss probability + 55% and 95% return levels
+
+```{r}
+summarize_sim(P1, initial_value = P0)
+```
+
+## Visualize the distribution of final values
+
+```{r}
+hist(P1, breaks = 50,
+     main = "One-Year Final Value Distribution (Normal returns)",
+     xlab = "Final Value")
+abline(v = P0, lwd = 2)
+```
+
+------------------------------------------------------------------------
+
+# 2) One-year simulation (data-driven returns with KDE)
+
+## The idea
+
+A Normal distribution is convenient, but real market returns can be skewed or have fat tails.
+
+Here we estimate the return distribution from historical S&P 500 data and simulate from that.
+
+We’ll use:
+
+-   `quantmod` to download S&P 500 prices from Yahoo Finance
+-   annual returns from year-end prices
+-   **Kernel Density Estimation (KDE)** to model the return distribution
+-   sampling from the KDE to generate new returns
+
+> If you can’t download data due to network limits or Yahoo rate limits, you can skip this section and still run the rest.
+
+## Download prices and compute annual returns
+
+```{r}
+have_quantmod <- requireNamespace("quantmod", quietly = TRUE)
+have_ks <- requireNamespace("ks", quietly = TRUE)
+
+have_quantmod
+have_ks
+```
+
+```{r}
+if (!have_quantmod) {
+  message("Skipping data download (install quantmod with: install.packages('quantmod'))")
+}
+if (!have_ks) {
+  message("Skipping KDE sampling (install ks with: install.packages('ks'))")
+}
+```
+
+```{r}
+if (have_quantmod && have_ks) {
+  library(quantmod)
+  library(ks)
+
+  ticker <- "^GSPC"
+
+  # Download daily data from Yahoo Finance (can fail if Yahoo blocks temporarily)
+  suppressWarnings(getSymbols(ticker, src = "yahoo", auto.assign = TRUE))
+
+  # quantmod names the object GSPC (removes ^)
+  px <- Ad(GSPC)
+
+  # Year-end prices and annual returns
+  px_year_end <- to.yearly(px, indexAt = "lastof", OHLC = FALSE)
+  hist_returns <- as.numeric(ROC(px_year_end, type = "discrete"))[-1]  # drop first NA
+
+  print(summary(hist_returns))
+
+  hist(hist_returns, breaks = 30,
+       main = "Historical S&P 500 Annual Returns",
+       xlab = "Annual Return")
+}
+```
+
+## Fit a KDE and simulate new returns
+
+```{r}
+if (have_quantmod && have_ks) {
+  bandwidth <- 0.07  # simple starting choice
+
+  fhat <- kde(x = hist_returns, h = bandwidth)
+
+  n_sims <- 10000
+  sim_returns <- as.numeric(rkde(fhat = fhat, n = n_sims))
+
+  P0 <- 1000
+  P1_kde <- P0 * (1 + sim_returns)
+
+  print(summarize_sim(P1_kde, initial_value = P0))
+
+  hist(sim_returns, breaks = 50,
+       main = "Simulated Annual Returns (KDE)",
+       xlab = "Return")
+
+  hist(P1_kde, breaks = 50,
+       main = "One-Year Final Value Distribution (KDE returns)",
+       xlab = "Final Value")
+  abline(v = P0, lwd = 2)
+}
+```
+
+------------------------------------------------------------------------
+
+# 3) Multi-year compounding (30 years)
+
+## The idea
+
+Small differences in yearly returns become big differences over many years because returns **compound**.
+
+We simulate 30 years of returns and multiply them together:
+
+\[ P\_{30} = P_0 \prod\_{t=1}\^{30}(1+r_t) \]
+
+To keep it simple, we’ll use the same Normal return model as in section 1.
+
+## Simulate 30-year final values
+
+```{r}
+n_sims <- 10000
+years <- 30
+
+mu <- 0.0879
+sigma <- 0.1475
+
+P0 <- 1000
+
+r_mat <- matrix(rnorm(n_sims * years, mean = mu, sd = sigma),
+                nrow = n_sims, ncol = years)
+
+P30 <- P0 * apply(1 + r_mat, 1, prod)
+```
+
+## Summary: loss probability + 55% and 95% return levels
+
+```{r}
+summarize_sim(P30, initial_value = P0)
+```
+
+## Visualize the distribution
+
+```{r}
+hist(P30, breaks = 50,
+     main = "30-Year Final Value Distribution (Compounding)",
+     xlab = "Final Value")
+abline(v = P0, lwd = 2)
+```
+
+------------------------------------------------------------------------
+
+# 4) Correlated inputs (stocks + bonds portfolios)
+
+## The idea
+
+In real life, stocks and bonds don’t move independently.
+
+We’ll simulate:
+
+-   30 years of stock returns
+-   30 years of bond returns
+-   a target correlation ((\rho)) between them
+-   final values for two portfolio mixes:
+    -   **Balanced**: 50% stocks / 50% bonds
+    -   **Conservative**: 30% stocks / 70% bonds
+
+We’ll use a standard technique called **Cholesky decomposition** to create correlated random numbers.
+
+## Simulate correlated stock/bond returns
+
+```{r}
+simulate_correlated_paths <- function(n_sims, years, mu1, sd1, mu2, sd2, rho) {
+  # Independent standard normals: array (n_sims, years, 2)
+  z <- array(rnorm(n_sims * years * 2), dim = c(n_sims, years, 2))
+
+  # Cholesky of correlation matrix
+  R <- matrix(c(1, rho, rho, 1), nrow = 2, byrow = TRUE)
+  L <- chol(R)
+
+  # Apply correlation year-by-year
+  x <- z
+  for (i in 1:n_sims) {
+    for (t in 1:years) {
+      x[i, t, ] <- as.numeric(z[i, t, ] %*% L)
+    }
+  }
+
+  # Scale/shift to desired means and sds
+  r1 <- mu1 + sd1 * x[, , 1]  # "stock-like"
+  r2 <- mu2 + sd2 * x[, , 2]  # "bond-like"
+  list(r_stock = r1, r_bond = r2)
+}
+
+terminal_value <- function(initial, r_stock, r_bond, w_stock, w_bond) {
+  stock_final <- (initial * w_stock) * apply(1 + r_stock, 1, prod)
+  bond_final  <- (initial * w_bond)  * apply(1 + r_bond,  1, prod)
+  stock_final + bond_final
+}
+```
+
+```{r}
+n_sims <- 10000
+years <- 30
+P0 <- 1000
+
+# Simple teaching assumptions
+stock_mu <- 0.0879
+stock_sd <- 0.1475
+bond_mu  <- 0.04
+bond_sd  <- 0.07
+rho <- -0.2
+
+paths <- simulate_correlated_paths(n_sims, years, stock_mu, stock_sd, bond_mu, bond_sd, rho)
+r_stock <- paths$r_stock
+r_bond  <- paths$r_bond
+
+balanced <- terminal_value(P0, r_stock, r_bond, w_stock = 0.5, w_bond = 0.5)
+conservative <- terminal_value(P0, r_stock, r_bond, w_stock = 0.3, w_bond = 0.7)
+```
+
+## Summary tables (with the required metrics)
+
+```{r}
+summary_bal <- summarize_sim(balanced, initial_value = P0)
+summary_cons <- summarize_sim(conservative, initial_value = P0)
+
+out <- rbind(
+  cbind(Strategy = "Balanced 50/50", summary_bal),
+  cbind(Strategy = "Conservative 30/70", summary_cons)
+)
+
+out[, c("Strategy","Prob(Lose Money)","55% Return Level","95% Return Level","Mean Final Value","Median Final Value")]
+```
+
+## Visualize the distributions
+
+```{r}
+hist(balanced, breaks = 50,
+     main = "30-Year Final Value Distribution (Balanced 50/50)",
+     xlab = "Final Value")
+abline(v = P0, lwd = 2)
+
+hist(conservative, breaks = 50,
+     main = "30-Year Final Value Distribution (Conservative 30/70)",
+     xlab = "Final Value")
+abline(v = P0, lwd = 2)
+```
+
+------------------------------------------------------------------------
+
+# 5) Takeaways and next steps
+
+## Key takeaways
+
+1.  Simulation gives you a **distribution of outcomes**, not a single forecast.
+
+2.  Always ask: “What is the **probability of losing money**?”
+
+3.  Quantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.
+
+4.  Compounding makes long-horizon outcomes **skewed**.
+
+5.  Correlation changes portfolio risk in ways you can’t see from single-asset simulations.

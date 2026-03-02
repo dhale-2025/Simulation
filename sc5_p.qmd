@@ -1,0 +1,396 @@
+---
+title: "Core Concepts in Simulation (Python)"
+format:
+  html:
+    toc: true
+    code-fold: true
+    code-summary: "Show code"
+execute:
+  warning: false
+  message: false
+---
+
+## What simulation is (in plain language)
+
+Simulation is a way to answer questions like:
+
+-   “What are **possible outcomes** for an investment after 1 year?”
+-   “How likely is it that I **lose money**?”
+-   “What does a ‘bad but plausible’ outcome look like?”
+-   “How does the distribution change over **30 years**?”
+-   “What changes when two things move together (**correlation**)?”
+
+Instead of producing one forecast, we create **many plausible scenarios** (for example, 10,000) and look at the pattern of outcomes based on varying inputs.
+
+------------------------------------------------------------------------
+
+## Setup (run once)
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+
+```{python}
+# Make results repeatable (same random numbers each run)
+SEED = 112358
+rng = np.random.default_rng(SEED)
+
+def summarize_sim(final_values: np.ndarray, initial_value: float = 1000.0) -> pd.DataFrame:
+    """One-row summary: loss probability + 55% and 95% return levels."""
+    final_values = np.asarray(final_values, dtype=float)
+    returns = final_values / initial_value - 1.0
+
+    loss_prob = float(np.mean(final_values < initial_value))
+    q55 = float(np.quantile(returns, 0.55))
+    q95 = float(np.quantile(returns, 0.95))
+
+    return pd.DataFrame({
+        "Initial Value": [initial_value],
+        "Mean Final Value": [float(final_values.mean())],
+        "Median Final Value": [float(np.median(final_values))],
+        "Prob(Lose Money)": [loss_prob],
+        "55% Return Level": [q55],
+        "95% Return Level": [q95],
+    })
+```
+
+### What “55% and 95% level of return” means
+
+When we simulate many possible returns, we get a distribution.
+
+-   The **55% level of return** is the value where **55% of simulated returns are below it** (a percentile).
+-   The **95% level of return** is the value where **95% of simulated returns are below it**.
+
+We also report:
+
+-   **Probability of losing money** = fraction of simulations where the final value is below the initial value.
+
+------------------------------------------------------------------------
+
+# 1) One-year simulation (simple Normal returns)
+
+## The idea
+
+We start with an investment of \$1,000.
+
+We assume the **one-year return** is random, and we model it with a Normal distribution:
+
+-   average return (mean): 8.79%
+-   typical variability (standard deviation): 14.75%
+
+Then we simulate 10,000 possible one-year outcomes.
+
+## Simulate returns and final values
+
+```{python}
+n_sims = 10_000
+mu = 0.0879
+sigma = 0.1475
+
+P0 = 1000
+r = rng.normal(loc=mu, scale=sigma, size=n_sims)   # simulated 1-year returns
+P1 = P0 * (1 + r)                                  # simulated final values
+```
+
+## Summary: loss probability + 55% and 95% return levels
+
+```{python}
+summarize_sim(P1, initial_value=P0)
+```
+
+## Visualize the distribution of final values
+
+```{python}
+plt.figure()
+plt.hist(P1, bins=50)
+plt.axvline(P0, linewidth=2)
+plt.title("One-Year Final Value Distribution (Normal returns)")
+plt.xlabel("Final Value")
+plt.ylabel("Frequency")
+plt.show()
+```
+
+------------------------------------------------------------------------
+
+# 2) One-year simulation (data-driven returns with KDE)
+
+## The idea
+
+A Normal distribution is convenient, but real market returns can be skewed or have fat tails.
+
+Here we estimate the return distribution from historical S&P 500 data and simulate from that.
+
+We’ll use:
+
+-   `yfinance` to download S&P 500 prices
+-   a **Kernel Density Estimate (KDE)** to model the return distribution
+-   sampling from the KDE to generate new returns
+
+> If you can’t download data due to network limits or rate limits, you can skip this section and still run the rest.
+
+## Download prices and compute annual returns
+
+```{python}
+try:
+    import yfinance as yf
+    HAVE_YFINANCE = True
+except Exception:
+    HAVE_YFINANCE = False
+
+HAVE_YFINANCE
+```
+
+```{python}
+def get_close_series(raw: pd.DataFrame, ticker: str) -> pd.Series:
+    """Extract a Close price series from yfinance output (handles MultiIndex columns)."""
+    if raw is None or raw.empty:
+        raise ValueError("No data returned. Try re-running, reducing the date range, or waiting a bit.")
+
+    if isinstance(raw.columns, pd.MultiIndex):
+        # Usually: level 0 = field (Open/High/Low/Close), level 1 = ticker
+        if "Close" not in raw.columns.get_level_values(0):
+            raise KeyError(f"'Close' not found in fields: {raw.columns.get_level_values(0).unique().tolist()}")
+        close_df = raw["Close"]
+        if isinstance(close_df, pd.DataFrame):
+            if ticker in close_df.columns:
+                return close_df[ticker].dropna()
+            # If only one column exists, take it
+            if close_df.shape[1] == 1:
+                return close_df.iloc[:, 0].dropna()
+            return close_df.iloc[:, 0].dropna()
+        return close_df.dropna()
+
+    # Flat columns
+    if "Close" in raw.columns:
+        return raw["Close"].dropna()
+
+    raise KeyError(f"Couldn't find 'Close' in columns: {list(raw.columns)}")
+```
+
+```{python}
+if HAVE_YFINANCE:
+    ticker = "^GSPC"
+    raw = yf.download(ticker, start="1950-01-01", progress=False, auto_adjust=True)
+    close = get_close_series(raw, ticker=ticker)
+
+    px_year_end = close.resample("YE").last()
+    hist_returns = px_year_end.pct_change().dropna()
+    display(hist_returns.describe())
+else:
+    print("yfinance not available in this environment. Install with: pip install yfinance")
+```
+
+```{python}
+if HAVE_YFINANCE:
+    plt.figure()
+    plt.hist(hist_returns, bins=30)
+    plt.title("Historical S&P 500 Annual Returns")
+    plt.xlabel("Annual Return")
+    plt.ylabel("Frequency")
+    plt.show()
+```
+
+## Fit a KDE and simulate new returns
+
+```{python}
+try:
+    from sklearn.neighbors import KernelDensity
+    HAVE_SKLEARN = True
+except Exception:
+    HAVE_SKLEARN = False
+
+HAVE_SKLEARN
+```
+
+```{python}
+if HAVE_YFINANCE and HAVE_SKLEARN:
+    bandwidth = 0.07  # simple starting choice
+
+    kde = KernelDensity(kernel="gaussian", bandwidth=bandwidth)
+    kde.fit(hist_returns.to_numpy().reshape(-1, 1))
+
+    sim_returns = kde.sample(n_sims, random_state=SEED).reshape(-1)
+
+    P0 = 1000
+    P1_kde = P0 * (1 + sim_returns)
+
+    display(summarize_sim(P1_kde, initial_value=P0))
+else:
+    print("Skipping KDE simulation (need yfinance and scikit-learn).")
+```
+
+```{python}
+if HAVE_YFINANCE and HAVE_SKLEARN:
+    plt.figure()
+    plt.hist(sim_returns, bins=50)
+    plt.title("Simulated Annual Returns (KDE)")
+    plt.xlabel("Return")
+    plt.ylabel("Frequency")
+    plt.show()
+
+    plt.figure()
+    plt.hist(P1_kde, bins=50)
+    plt.axvline(P0, linewidth=2)
+    plt.title("One-Year Final Value Distribution (KDE returns)")
+    plt.xlabel("Final Value")
+    plt.ylabel("Frequency")
+    plt.show()
+```
+
+------------------------------------------------------------------------
+
+# 3) Multi-year compounding (30 years)
+
+## The idea
+
+Small differences in yearly returns become big differences over many years because returns **compound**.
+
+We simulate 30 years of returns and multiply them together:
+
+\[ P\_{30} = P_0 \prod\_{t=1}\^{30}(1+r_t) \]
+
+To keep it simple, we’ll use the same Normal return model as in section 1.
+
+## Simulate 30-year final values
+
+```{python}
+n_sims = 10_000
+years = 30
+
+mu = 0.0879
+sigma = 0.1475
+
+P0 = 1000
+
+r_30 = rng.normal(loc=mu, scale=sigma, size=(n_sims, years))
+P30 = P0 * np.prod(1 + r_30, axis=1)
+```
+
+## Summary: loss probability + 55% and 95% return levels
+
+```{python}
+summarize_sim(P30, initial_value=P0)
+```
+
+## Visualize the distribution
+
+```{python}
+plt.figure()
+plt.hist(P30, bins=50)
+plt.axvline(P0, linewidth=2)
+plt.title("30-Year Final Value Distribution (Compounding)")
+plt.xlabel("Final Value")
+plt.ylabel("Frequency")
+plt.show()
+```
+
+------------------------------------------------------------------------
+
+# 4) Correlated inputs (stocks + bonds portfolios)
+
+## The idea
+
+In real life, stocks and bonds don’t move independently.
+
+We’ll simulate:
+
+-   30 years of stock returns
+-   30 years of bond returns
+-   a target correlation ((\rho)) between them
+-   final values for two portfolio mixes:
+    -   **Balanced**: 50% stocks / 50% bonds
+    -   **Conservative**: 30% stocks / 70% bonds
+
+We’ll use a standard technique called **Cholesky decomposition** to create correlated random numbers.
+
+## Simulate correlated stock/bond returns
+
+```{python}
+def simulate_correlated_paths(n_sims: int, years: int, mu1: float, sd1: float, mu2: float, sd2: float, rho: float, seed: int):
+    """Simulate two correlated normal return series using Cholesky."""
+    rng_local = np.random.default_rng(seed)
+
+    # Independent standard normals
+    z = rng_local.normal(size=(n_sims, years, 2))
+
+    # Cholesky of correlation matrix
+    R = np.array([[1.0, rho],
+                  [rho, 1.0]])
+    L = np.linalg.cholesky(R)
+
+    # Correlate: (n_sims, years, 2)
+    x = z @ L.T
+
+    # Scale/shift to desired means and sds
+    r1 = mu1 + sd1 * x[:, :, 0]   # "stock-like"
+    r2 = mu2 + sd2 * x[:, :, 1]   # "bond-like"
+    return r1, r2
+
+def terminal_value(initial: float, r_stock: np.ndarray, r_bond: np.ndarray, w_stock: float, w_bond: float) -> np.ndarray:
+    """Buy-and-hold compounding for two sleeves."""
+    stock_final = (initial * w_stock) * np.prod(1 + r_stock, axis=1)
+    bond_final  = (initial * w_bond)  * np.prod(1 + r_bond,  axis=1)
+    return stock_final + bond_final
+```
+
+```{python}
+n_sims = 10_000
+years = 30
+P0 = 1000
+
+# assumptions
+stock_mu, stock_sd = 0.0879, 0.1475
+bond_mu, bond_sd   = 0.04,   0.07
+rho = -0.2
+
+r_stock, r_bond = simulate_correlated_paths(
+    n_sims=n_sims, years=years,
+    mu1=stock_mu, sd1=stock_sd,
+    mu2=bond_mu,  sd2=bond_sd,
+    rho=rho, seed=SEED
+)
+
+balanced = terminal_value(P0, r_stock, r_bond, w_stock=0.5, w_bond=0.5)
+conservative = terminal_value(P0, r_stock, r_bond, w_stock=0.3, w_bond=0.7)
+```
+
+## Summary tables (with the required metrics)
+
+```{python}
+summary_bal = summarize_sim(balanced, initial_value=P0).assign(Strategy="Balanced 50/50")
+summary_cons = summarize_sim(conservative, initial_value=P0).assign(Strategy="Conservative 30/70")
+
+pd.concat([summary_bal, summary_cons], ignore_index=True)[
+    ["Strategy","Prob(Lose Money)","55% Return Level","95% Return Level","Mean Final Value","Median Final Value"]
+]
+```
+
+## Visualize both distributions
+
+```{python}
+plt.figure()
+plt.hist(balanced, bins=50, alpha=0.7, label="Balanced 50/50")
+plt.hist(conservative, bins=50, alpha=0.7, label="Conservative 30/70")
+plt.axvline(P0, linewidth=2)
+plt.title("30-Year Final Value Distributions (Correlated Stocks & Bonds)")
+plt.xlabel("Final Value")
+plt.ylabel("Frequency")
+plt.legend()
+plt.show()
+```
+
+------------------------------------------------------------------------
+
+# 5) Takeaways and next steps
+
+## Key takeaways
+
+1.  Simulation gives you a **distribution of outcomes**, not a single forecast.
+2.  Always ask: “What is the **probability of losing money**?”
+3.  Quantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.
+4.  Compounding makes long-horizon outcomes **skewed**.
+5.  Correlation changes portfolio risk in ways you can’t see from single-asset simulations.
+
+## 

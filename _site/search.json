@@ -1,0 +1,359 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Simulation",
+    "section": "",
+    "text": "This is a Quarto website.\nTo learn more about Quarto websites visit https://quarto.org/docs/websites.\n\n1 + 1\n\n[1] 2"
+  },
+  {
+    "objectID": "sc3_p.html",
+    "href": "sc3_p.html",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "",
+    "text": "This notebook walks through a simulation workflow similar to your R script:\n\nSimulate a one-year investment outcome using a parametric return distribution (Normal).\nSelect a return distribution from data using Kernel Density Estimation (KDE) and resimulate.\nExtend to multi-year compounding (30-year horizon).\nSimulate correlated inputs (stocks & bonds) with a Cholesky-based approach; compare portfolio mixes.\nExplore a practical nuance of Cholesky correlation with bounded vs. unbounded marginal distributions.\n\n\nNotes on packages:\n\nFor market data, this uses yfinance (Yahoo Finance).\n\nFor KDE sampling, this uses sklearn.neighbors.KernelDensity."
+  },
+  {
+    "objectID": "sc3_p.html#overview",
+    "href": "sc3_p.html#overview",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "",
+    "text": "This notebook walks through a simulation workflow similar to your R script:\n\nSimulate a one-year investment outcome using a parametric return distribution (Normal).\nSelect a return distribution from data using Kernel Density Estimation (KDE) and resimulate.\nExtend to multi-year compounding (30-year horizon).\nSimulate correlated inputs (stocks & bonds) with a Cholesky-based approach; compare portfolio mixes.\nExplore a practical nuance of Cholesky correlation with bounded vs. unbounded marginal distributions.\n\n\nNotes on packages:\n\nFor market data, this uses yfinance (Yahoo Finance).\n\nFor KDE sampling, this uses sklearn.neighbors.KernelDensity."
+  },
+  {
+    "objectID": "sc3_p.html#setup",
+    "href": "sc3_p.html#setup",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "Setup",
+    "text": "Setup\n\n\nShow code\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\n\n\n\nShow code\n# Reproducibility (mirrors set.seed in R)\nSEED = 112358\nrng = np.random.default_rng(SEED)"
+  },
+  {
+    "objectID": "sc3_p.html#introduction-to-simulation-one-year-value-distribution-normal-returns",
+    "href": "sc3_p.html#introduction-to-simulation-one-year-value-distribution-normal-returns",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "1) Introduction to simulation: one-year value distribution (Normal returns)",
+    "text": "1) Introduction to simulation: one-year value distribution (Normal returns)\nWe simulate annual returns ( r (, ) ), then compute:\n[ P_1 = P_0(1 + r) ]\n\n\nShow code\nn_sims = 10_000\nmu, sigma = 0.0879, 0.1475\n\nr = rng.normal(loc=mu, scale=sigma, size=n_sims)\n\nP0 = 1000\nP1 = P0 * (1 + r)\n\nP1_mean = float(P1.mean())\nP1_sd = float(P1.std(ddof=1))\n\nP1_mean, P1_sd\n\n\n(1088.0269583010345, 146.64059294313333)\n\n\n\n\nShow code\nplt.figure()\nplt.hist(P1, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"One Year Value Distribution (Normal returns)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
+  },
+  {
+    "objectID": "sc3_p.html#distribution-selection-from-data-sp-500-annual-returns-kde",
+    "href": "sc3_p.html#distribution-selection-from-data-sp-500-annual-returns-kde",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "2) Distribution selection from data: S&P 500 annual returns + KDE",
+    "text": "2) Distribution selection from data: S&P 500 annual returns + KDE\nInstead of assuming Normal returns, we can estimate the return distribution from historical data.\n\n2.1 Pull S&P 500 prices and compute annual returns\nWe’ll download S&P 500 index data (^GSPC), resample to year-end prices, and compute year-over-year returns.\nImportant practical note: recent versions of yfinance often return MultiIndex columns (e.g., ('Close','^GSPC')). Also, for some tickers (especially indices), Yahoo sometimes does not provide Adjusted Close; in that case we fall back to Close. The function below handles all of these cases and gives a clear error if no data is returned.\n\n\nShow code\nimport datetime as dt\n\ntry:\n    import yfinance as yf\nexcept ImportError as e:\n    raise ImportError(\n        \"This notebook uses yfinance for market data. Install it with:\\n\"\n        \"  pip install yfinance\\n\"\n        \"or (conda):\\n\"\n        \"  conda install -c conda-forge yfinance\\n\"\n    ) from e\n\n\n\n\nShow code\ndef get_yf_price_series(raw: pd.DataFrame, ticker: str) -&gt; pd.Series:\n    '''\n    Extract a price Series from yfinance download output across:\n      - flat columns vs MultiIndex columns\n      - presence/absence of 'Adj Close' (falls back to 'Close')\n    '''\n    if raw is None or raw.empty:\n        raise ValueError(\n            \"yfinance returned no rows. This can happen due to connectivity, rate limits, \"\n            \"or Yahoo temporarily blocking requests. Try re-running, shortening the date range, \"\n            \"or setting auto_adjust=True.\"\n        )\n\n    preferred_fields = [\"Adj Close\", \"Close\"]  # try Adj Close, else Close\n\n    if isinstance(raw.columns, pd.MultiIndex):\n        lvl0 = raw.columns.get_level_values(0).unique().tolist()\n        field = next((f for f in preferred_fields if f in lvl0), None)\n        if field is None:\n            raise KeyError(f\"Could not find any of {preferred_fields} in MultiIndex level-0 fields: {lvl0}\")\n\n        data = raw[field]  # typically a DataFrame with ticker columns\n        if isinstance(data, pd.DataFrame):\n            if ticker in data.columns:\n                return data[ticker].dropna()\n            # If only one column exists, take it\n            if data.shape[1] == 1:\n                return data.iloc[:, 0].dropna()\n            # Otherwise, try first column (best effort)\n            return data.iloc[:, 0].dropna()\n        else:\n            return data.dropna()\n\n    # Flat columns\n    col = next((f for f in preferred_fields if f in raw.columns), None)\n    if col is None:\n        raise KeyError(f\"Could not find any of {preferred_fields} in columns: {list(raw.columns)}\")\n    return raw[col].dropna()\n\n\n\n\nShow code\nticker = \"^GSPC\"\nstart = \"1950-01-01\"\nend = dt.date.today().isoformat()\n\n# auto_adjust=False keeps Close/Adj Close fields when Yahoo provides them\nraw = yf.download(ticker, start=start, end=end, progress=False, auto_adjust=False)\n\nprice = get_yf_price_series(raw, ticker=ticker)\npx = price.to_frame(name=\"Price\")\npx.head()\n\n\n\n\n\n\n\n\n\nPrice\n\n\nDate\n\n\n\n\n\n1950-01-03\n16.66\n\n\n1950-01-04\n16.85\n\n\n1950-01-05\n16.93\n\n\n1950-01-06\n16.98\n\n\n1950-01-09\n17.08\n\n\n\n\n\n\n\n\n\nShow code\n# Year-end prices and annual returns\npx_year_end = px.resample(\"YE\").last()\ngspc_r = px_year_end[\"Price\"].pct_change().dropna()\n\ngspc_r.describe()\n\n\ncount    76.000000\nmean      0.092877\nstd       0.164945\nmin      -0.384858\n25%      -0.001840\n50%       0.120442\n75%       0.209799\nmax       0.450222\nName: Price, dtype: float64\n\n\n\n\nShow code\nplt.figure()\nplt.hist(gspc_r, bins=30)\nplt.title(\"Historical S&P 500 Annual Returns\")\nplt.xlabel(\"Annual return\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n2.2 KDE fit and sampling\nKernel density estimation (KDE) is a nonparametric way to estimate the distribution of returns. We fit KDE to the annual return series and sample simulated returns from the estimated distribution.\n\n\nShow code\ntry:\n    from sklearn.neighbors import KernelDensity\nexcept ImportError as e:\n    raise ImportError(\n        \"This notebook uses scikit-learn for KDE sampling. Install it with:\\n\"\n        \"  pip install scikit-learn\\n\"\n        \"or (conda):\\n\"\n        \"  conda install -c conda-forge scikit-learn\\n\"\n    ) from e\n\n\n\n\nShow code\n# Bandwidth chosen to be similar in spirit to your R example (~0.069)\nbandwidth = 0.07\n\nkde = KernelDensity(kernel=\"gaussian\", bandwidth=bandwidth)\nkde.fit(gspc_r.to_numpy().reshape(-1, 1))\n\n# Sample simulated returns from KDE\nEst_GSPC = kde.sample(n_sims, random_state=SEED).reshape(-1)\n\nfloat(Est_GSPC.mean()), float(Est_GSPC.std(ddof=1))\n\n\n(0.09180923585807828, 0.17753519324329203)\n\n\n\n\nShow code\nplt.figure()\nplt.hist(Est_GSPC, bins=50)\nplt.title(\"KDE-Simulated S&P 500 Annual Returns\")\nplt.xlabel(\"Annual return\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n2.3 One-year value distribution using KDE returns\n\n\nShow code\nr = Est_GSPC\nP1_kde = P0 * (1 + r)\n\nplt.figure()\nplt.hist(P1_kde, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"One Year Value Distribution (KDE returns)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
+  },
+  {
+    "objectID": "sc3_p.html#multiple-year-compounding-30-year-horizon",
+    "href": "sc3_p.html#multiple-year-compounding-30-year-horizon",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "3) Multiple-year compounding (30-year horizon)",
+    "text": "3) Multiple-year compounding (30-year horizon)\nFor each simulation, we draw 30 independent annual returns and compound:\n[ P_{30} = P_0 _{t=1}^{30} (1+r_t) ]\n\n\nShow code\nyears = 30\n\n# Vectorized simulation: n_sims x years\nr_30 = rng.normal(loc=mu, scale=sigma, size=(n_sims, years))\nP30 = P0 * np.prod(1 + r_30, axis=1)\n\npd.Series(P30).describe()\n\n\ncount     10000.000000\nmean      12415.867930\nstd       10887.565556\nmin         358.155234\n25%        5684.440907\n50%        9428.269660\n75%       15500.405676\nmax      246945.224219\ndtype: float64\n\n\n\n\nShow code\nplt.figure()\nplt.hist(P30, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"30 Year Value Distribution (Normal returns)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
+  },
+  {
+    "objectID": "sc3_p.html#correlated-inputs-stocks-bonds-portfolios-cholesky",
+    "href": "sc3_p.html#correlated-inputs-stocks-bonds-portfolios-cholesky",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "4) Correlated inputs: stocks & bonds portfolios (Cholesky)",
+    "text": "4) Correlated inputs: stocks & bonds portfolios (Cholesky)\nWe simulate 30 years of stock returns and bond returns. Then we induce correlation using a Cholesky factor of the target correlation matrix:\n[ R =\n\\[\\begin{bmatrix}\n1 & \\rho \\\\\n\\rho & 1\n\\end{bmatrix}\\]\n,= -0.2 ]\n\n4.1 Helper functions (standardize / destandardize)\nWe mimic the structure of your R code: for each simulation path we standardize the 30 returns, correlate them, then map back to the original means/SDs of that path.\n\n\nShow code\ndef standardize_rows(x: np.ndarray):\n    '''\n    Standardize each row: (x - row_mean) / row_sd.\n    Returns standardized array plus per-row mean and sd for later destandardization.\n    '''\n    row_mean = x.mean(axis=1, keepdims=True)\n    row_sd = x.std(axis=1, ddof=1, keepdims=True)\n    x_std = (x - row_mean) / row_sd\n    return x_std, row_mean, row_sd\n\ndef destandardize_rows(x_std: np.ndarray, row_mean: np.ndarray, row_sd: np.ndarray) -&gt; np.ndarray:\n    '''Undo standardization for each row.'''\n    return x_std * row_sd + row_mean\n\n\n\n\n4.2 Correlated return generator\n\n\nShow code\ndef simulate_correlated_stock_bond_returns(\n    n_sims: int,\n    years: int,\n    stock_mu: float,\n    stock_sigma: float,\n    bond_mu: float,\n    bond_sigma: float,\n    rho: float,\n    seed: int = 112358,\n):\n    '''\n    Returns two arrays:\n      stock_r: shape (n_sims, years)\n      bond_r:  shape (n_sims, years)\n\n    Approach mirrors the R script:\n    - simulate independent stock/bond paths\n    - standardize each path (row)\n    - correlate via Cholesky factor\n    - destandardize back to each path's original mean/sd\n    '''\n    rng_local = np.random.default_rng(seed)\n\n    stock_r = rng_local.normal(stock_mu, stock_sigma, size=(n_sims, years))\n    bond_r  = rng_local.normal(bond_mu,  bond_sigma,  size=(n_sims, years))\n\n    # Standardize each simulation path (row)\n    stock_std, stock_mean, stock_sd = standardize_rows(stock_r)\n    bond_std,  bond_mean,  bond_sd  = standardize_rows(bond_r)\n\n    # Stack into (n_sims, years, 2) with columns [stock, bond]\n    both_std = np.stack([stock_std, bond_std], axis=2)\n\n    # Cholesky-based correlation\n    R = np.array([[1.0, rho],\n                  [rho, 1.0]])\n    U = np.linalg.cholesky(R).T  # matches U &lt;- t(chol(R)) pattern\n\n    # Apply per-year (vectorized across sims)\n    both_corr = both_std @ U.T  # shape: (n_sims, years, 2)\n\n    # Destandardize back to each simulation's original marginals\n    stock_corr = destandardize_rows(both_corr[:, :, 0], stock_mean, stock_sd)\n    bond_corr  = destandardize_rows(both_corr[:, :, 1], bond_mean,  bond_sd)\n\n    return stock_corr, bond_corr\n\n\n\n\n4.3 Balanced vs. unbalanced portfolio simulations\n\n\nShow code\n# Stock & bond return assumptions (same as your R script)\nstock_mu, stock_sigma = 0.0879, 0.1475\nbond_mu,  bond_sigma  = 0.04,   0.07\nrho = -0.2\n\nstock_r, bond_r = simulate_correlated_stock_bond_returns(\n    n_sims=n_sims,\n    years=years,\n    stock_mu=stock_mu,\n    stock_sigma=stock_sigma,\n    bond_mu=bond_mu,\n    bond_sigma=bond_sigma,\n    rho=rho,\n    seed=SEED\n)\n\ndef terminal_value_portfolio(stock_r: np.ndarray, bond_r: np.ndarray, initial: float, w_stock: float, w_bond: float) -&gt; np.ndarray:\n    '''Compound each sleeve independently and add them at the end (buy-and-hold).'''\n    stock_final = (initial * w_stock) * np.prod(1 + stock_r, axis=1)\n    bond_final  = (initial * w_bond)  * np.prod(1 + bond_r,  axis=1)\n    return stock_final + bond_final\n\nInitial = 1000\nValue_bal = terminal_value_portfolio(stock_r, bond_r, initial=Initial, w_stock=0.5, w_bond=0.5)\nValue_unbal = terminal_value_portfolio(stock_r, bond_r, initial=Initial, w_stock=0.3, w_bond=0.7)\n\npd.Series(Value_bal).describe(), pd.Series(Value_unbal).describe()\n\n\n(count    10000.000000\n mean      7778.886304\n std       5222.598020\n min       1076.484189\n 25%       4409.779136\n 50%       6279.469429\n 75%       9439.678268\n max      55115.241112\n dtype: float64,\n count    10000.000000\n mean      5970.145095\n std       3230.523795\n min       1196.069457\n 25%       3876.204763\n 50%       5142.731999\n 75%       7102.483706\n max      34011.553988\n dtype: float64)\n\n\n\n\nShow code\nplt.figure()\nplt.hist(Value_bal, bins=50)\nplt.axvline(Initial, linewidth=2)\nplt.title(\"30 Year Value Distribution (Balanced 50/50)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\nplt.figure()\nplt.hist(Value_unbal, bins=50)\nplt.axvline(Initial, linewidth=2)\nplt.title(\"30 Year Value Distribution (Unbalanced 30/70)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n4.4 Comparing strategies (difference)\n\n\nShow code\nValue_diff = Value_bal - Value_unbal\n\nplt.figure()\nplt.hist(Value_diff, bins=50)\nplt.axvline(0, linewidth=2)\nplt.title(\"30 Year Value Distribution — Difference (Balanced - Unbalanced)\")\nplt.xlabel(\"Difference in final value\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\npd.Series(Value_diff).describe()\n\n\n\n\n\n\n\n\n\ncount    10000.000000\nmean      1808.741209\nstd       2087.807858\nmin      -1828.607428\n25%        472.796755\n50%       1220.206944\n75%       2496.435586\nmax      21103.687124\ndtype: float64"
+  },
+  {
+    "objectID": "sc3_p.html#cholesky-decomposition-nuance-bounded-distributions-can-become-unbounded",
+    "href": "sc3_p.html#cholesky-decomposition-nuance-bounded-distributions-can-become-unbounded",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "5) Cholesky decomposition nuance: bounded distributions can become unbounded",
+    "text": "5) Cholesky decomposition nuance: bounded distributions can become unbounded\nYour R script ends with a useful experiment:\n\nUse a bounded distribution (Uniform 1 to 5) for one asset\nUse a Normal distribution for the other\nApply Cholesky correlation\nObserve that the second column’s marginal distribution can “break” the original bounds\n\nWhy? Because Cholesky correlation is a linear transformation. A linear mix of standardized columns generally does not preserve bounds unless you do additional steps (e.g., copulas / rank methods).\n\n5.1 Helper: correlate two series for one path\n\n\nShow code\ndef correlate_two_series_path(x: np.ndarray, y: np.ndarray, rho: float, order: str = \"x_first\") -&gt; np.ndarray:\n    '''\n    Correlate two 1D series (length=years) using the same row-standardize -&gt; Cholesky -&gt; destandardize pattern.\n\n    order:\n      - \"x_first\": treat x as column 1, y as column 2\n      - \"y_first\": treat y as column 1, x as column 2\n    '''\n    x = np.asarray(x).reshape(1, -1)\n    y = np.asarray(y).reshape(1, -1)\n\n    x_std, x_mean, x_sd = standardize_rows(x)\n    y_std, y_mean, y_sd = standardize_rows(y)\n\n    if order == \"x_first\":\n        both_std = np.stack([x_std, y_std], axis=2)  # [x, y]\n        means = (x_mean, y_mean)\n        sds = (x_sd, y_sd)\n    else:\n        both_std = np.stack([y_std, x_std], axis=2)  # [y, x]\n        means = (y_mean, x_mean)\n        sds = (y_sd, x_sd)\n\n    R = np.array([[1.0, rho],\n                  [rho, 1.0]])\n    U = np.linalg.cholesky(R).T\n    both_corr = both_std @ U.T  # (1, years, 2)\n\n    col1 = destandardize_rows(both_corr[:, :, 0], means[0], sds[0]).reshape(-1)\n    col2 = destandardize_rows(both_corr[:, :, 1], means[1], sds[1]).reshape(-1)\n\n    return np.column_stack([col1, col2])  # col1, col2 in the chosen order\n\n\n\n\n5.2 Case A: bounded (Uniform) is the second column → bounds can break\n\n\nShow code\nrng_test = np.random.default_rng(123456)\n\nS_uniform = rng_test.uniform(1, 5, size=years)          # bounded\nB_normal  = rng_test.normal(0.04, 0.07, size=years)     # unbounded\n\n# Put bonds first, stocks (uniform) second\ncorr_A = correlate_two_series_path(B_normal, S_uniform, rho=rho, order=\"x_first\")  # col1=bonds, col2=stocks\n\nstocks_after_A = corr_A[:, 1]  # this was Uniform before correlation\n\nstocks_after_A.min(), stocks_after_A.max()\n\n\n(np.float64(1.118340653339431), np.float64(4.88084906642141))\n\n\n\n\nShow code\nplt.figure()\nplt.hist(stocks_after_A, bins=30)\nplt.title(\"After Cholesky: bounded series as 2nd column (bounds can break)\")\nplt.xlabel(\"Value\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.3 Case B: bounded (Uniform) is the first column → it tends to keep its bounds\n\n\nShow code\n# Flip order so the bounded series is first\ncorr_B = correlate_two_series_path(S_uniform, B_normal, rho=rho, order=\"x_first\")  # col1=stocks, col2=bonds\n\nstocks_after_B = corr_B[:, 0]  # bounded series is first column\n\nstocks_after_B.min(), stocks_after_B.max()\n\n\n(np.float64(0.876282661424814), np.float64(5.185044055763099))\n\n\n\n\nShow code\nplt.figure()\nplt.hist(stocks_after_B, bins=30)\nplt.title(\"After Cholesky: bounded series as 1st column (bounds tend to hold)\")\nplt.xlabel(\"Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
+  },
+  {
+    "objectID": "sc3_p.html#wrap-up-discussion-prompts",
+    "href": "sc3_p.html#wrap-up-discussion-prompts",
+    "title": "Simulation Walkthrough (Python)",
+    "section": "Wrap-up / discussion prompts",
+    "text": "Wrap-up / discussion prompts\n\nModeling choice: When is a Normal assumption “good enough,” and when do we need a data-driven distribution like KDE?\nCompounding: Why do long-horizon distributions become highly skewed?\nCorrelation: What business situations require correlated shocks (e.g., inflation affecting both stocks and bonds)?\nBounded variables: If you need to preserve marginals while imposing correlation, consider copulas (rank-based dependence), not a simple linear Cholesky mix."
+  },
+  {
+    "objectID": "sc5_p.html",
+    "href": "sc5_p.html",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "",
+    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes."
+  },
+  {
+    "objectID": "sc5_p.html#what-simulation-is-in-plain-language",
+    "href": "sc5_p.html#what-simulation-is-in-plain-language",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "",
+    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes."
+  },
+  {
+    "objectID": "sc5_p.html#setup-run-once",
+    "href": "sc5_p.html#setup-run-once",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Setup (run once)",
+    "text": "Setup (run once)\n\n\nShow code\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\n\n\n\nShow code\n# Make results repeatable (same random numbers each run)\nSEED = 112358\nrng = np.random.default_rng(SEED)\n\ndef summarize_sim(final_values: np.ndarray, initial_value: float = 1000.0) -&gt; pd.DataFrame:\n    \"\"\"One-row summary: loss probability + 55% and 95% return levels.\"\"\"\n    final_values = np.asarray(final_values, dtype=float)\n    returns = final_values / initial_value - 1.0\n\n    loss_prob = float(np.mean(final_values &lt; initial_value))\n    q55 = float(np.quantile(returns, 0.55))\n    q95 = float(np.quantile(returns, 0.95))\n\n    return pd.DataFrame({\n        \"Initial Value\": [initial_value],\n        \"Mean Final Value\": [float(final_values.mean())],\n        \"Median Final Value\": [float(np.median(final_values))],\n        \"Prob(Lose Money)\": [loss_prob],\n        \"55% Return Level\": [q55],\n        \"95% Return Level\": [q95],\n    })\n\n\n\nWhat “55% and 95% level of return” means\nWhen we simulate many possible returns, we get a distribution.\n\nThe 55% level of return is the value where 55% of simulated returns are below it (a percentile).\nThe 95% level of return is the value where 95% of simulated returns are below it.\n\nWe also report:\n\nProbability of losing money = fraction of simulations where the final value is below the initial value."
+  },
+  {
+    "objectID": "sc5_p.html#the-idea",
+    "href": "sc5_p.html#the-idea",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "The idea",
+    "text": "The idea\nWe start with an investment of $1,000.\nWe assume the one-year return is random, and we model it with a Normal distribution:\n\naverage return (mean): 8.79%\ntypical variability (standard deviation): 14.75%\n\nThen we simulate 10,000 possible one-year outcomes."
+  },
+  {
+    "objectID": "sc5_p.html#simulate-returns-and-final-values",
+    "href": "sc5_p.html#simulate-returns-and-final-values",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Simulate returns and final values",
+    "text": "Simulate returns and final values\n\n\nShow code\nn_sims = 10_000\nmu = 0.0879\nsigma = 0.1475\n\nP0 = 1000\nr = rng.normal(loc=mu, scale=sigma, size=n_sims)   # simulated 1-year returns\nP1 = P0 * (1 + r)                                  # simulated final values"
+  },
+  {
+    "objectID": "sc5_p.html#summary-loss-probability-55-and-95-return-levels",
+    "href": "sc5_p.html#summary-loss-probability-55-and-95-return-levels",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Summary: loss probability + 55% and 95% return levels",
+    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P1, initial_value=P0)\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1088.026958\n1087.525098\n0.2738\n0.105906\n0.327105"
+  },
+  {
+    "objectID": "sc5_p.html#visualize-the-distribution-of-final-values",
+    "href": "sc5_p.html#visualize-the-distribution-of-final-values",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Visualize the distribution of final values",
+    "text": "Visualize the distribution of final values\n\n\nShow code\nplt.figure()\nplt.hist(P1, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"One-Year Final Value Distribution (Normal returns)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
+  },
+  {
+    "objectID": "sc5_p.html#the-idea-1",
+    "href": "sc5_p.html#the-idea-1",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "The idea",
+    "text": "The idea\nA Normal distribution is convenient, but real market returns can be skewed or have fat tails.\nHere we estimate the return distribution from historical S&P 500 data and simulate from that.\nWe’ll use:\n\nyfinance to download S&P 500 prices\na Kernel Density Estimate (KDE) to model the return distribution\nsampling from the KDE to generate new returns\n\n\nIf you can’t download data due to network limits or rate limits, you can skip this section and still run the rest."
+  },
+  {
+    "objectID": "sc5_p.html#download-prices-and-compute-annual-returns",
+    "href": "sc5_p.html#download-prices-and-compute-annual-returns",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Download prices and compute annual returns",
+    "text": "Download prices and compute annual returns\n\n\nShow code\ntry:\n    import yfinance as yf\n    HAVE_YFINANCE = True\nexcept Exception:\n    HAVE_YFINANCE = False\n\nHAVE_YFINANCE\n\n\nTrue\n\n\n\n\nShow code\ndef get_close_series(raw: pd.DataFrame, ticker: str) -&gt; pd.Series:\n    \"\"\"Extract a Close price series from yfinance output (handles MultiIndex columns).\"\"\"\n    if raw is None or raw.empty:\n        raise ValueError(\"No data returned. Try re-running, reducing the date range, or waiting a bit.\")\n\n    if isinstance(raw.columns, pd.MultiIndex):\n        # Usually: level 0 = field (Open/High/Low/Close), level 1 = ticker\n        if \"Close\" not in raw.columns.get_level_values(0):\n            raise KeyError(f\"'Close' not found in fields: {raw.columns.get_level_values(0).unique().tolist()}\")\n        close_df = raw[\"Close\"]\n        if isinstance(close_df, pd.DataFrame):\n            if ticker in close_df.columns:\n                return close_df[ticker].dropna()\n            # If only one column exists, take it\n            if close_df.shape[1] == 1:\n                return close_df.iloc[:, 0].dropna()\n            return close_df.iloc[:, 0].dropna()\n        return close_df.dropna()\n\n    # Flat columns\n    if \"Close\" in raw.columns:\n        return raw[\"Close\"].dropna()\n\n    raise KeyError(f\"Couldn't find 'Close' in columns: {list(raw.columns)}\")\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    ticker = \"^GSPC\"\n    raw = yf.download(ticker, start=\"1950-01-01\", progress=False, auto_adjust=True)\n    close = get_close_series(raw, ticker=ticker)\n\n    px_year_end = close.resample(\"YE\").last()\n    hist_returns = px_year_end.pct_change().dropna()\n    display(hist_returns.describe())\nelse:\n    print(\"yfinance not available in this environment. Install with: pip install yfinance\")\n\n\ncount    76.000000\nmean      0.092877\nstd       0.164945\nmin      -0.384858\n25%      -0.001840\n50%       0.120442\n75%       0.209799\nmax       0.450222\nName: ^GSPC, dtype: float64\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    plt.figure()\n    plt.hist(hist_returns, bins=30)\n    plt.title(\"Historical S&P 500 Annual Returns\")\n    plt.xlabel(\"Annual Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()"
+  },
+  {
+    "objectID": "sc5_p.html#fit-a-kde-and-simulate-new-returns",
+    "href": "sc5_p.html#fit-a-kde-and-simulate-new-returns",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Fit a KDE and simulate new returns",
+    "text": "Fit a KDE and simulate new returns\n\n\nShow code\ntry:\n    from sklearn.neighbors import KernelDensity\n    HAVE_SKLEARN = True\nexcept Exception:\n    HAVE_SKLEARN = False\n\nHAVE_SKLEARN\n\n\nTrue\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    bandwidth = 0.07  # simple starting choice\n\n    kde = KernelDensity(kernel=\"gaussian\", bandwidth=bandwidth)\n    kde.fit(hist_returns.to_numpy().reshape(-1, 1))\n\n    sim_returns = kde.sample(n_sims, random_state=SEED).reshape(-1)\n\n    P0 = 1000\n    P1_kde = P0 * (1 + sim_returns)\n\n    display(summarize_sim(P1_kde, initial_value=P0))\nelse:\n    print(\"Skipping KDE simulation (need yfinance and scikit-learn).\")\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1091.809236\n1106.995704\n0.2943\n0.130517\n0.357491\n\n\n\n\n\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    plt.figure()\n    plt.hist(sim_returns, bins=50)\n    plt.title(\"Simulated Annual Returns (KDE)\")\n    plt.xlabel(\"Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()\n\n    plt.figure()\n    plt.hist(P1_kde, bins=50)\n    plt.axvline(P0, linewidth=2)\n    plt.title(\"One-Year Final Value Distribution (KDE returns)\")\n    plt.xlabel(\"Final Value\")\n    plt.ylabel(\"Frequency\")\n    plt.show()"
+  },
+  {
+    "objectID": "sc5_p.html#the-idea-2",
+    "href": "sc5_p.html#the-idea-2",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "The idea",
+    "text": "The idea\nSmall differences in yearly returns become big differences over many years because returns compound.\nWe simulate 30 years of returns and multiply them together:\n[ P_{30} = P_0 _{t=1}^{30}(1+r_t) ]\nTo keep it simple, we’ll use the same Normal return model as in section 1."
+  },
+  {
+    "objectID": "sc5_p.html#simulate-30-year-final-values",
+    "href": "sc5_p.html#simulate-30-year-final-values",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Simulate 30-year final values",
+    "text": "Simulate 30-year final values\n\n\nShow code\nn_sims = 10_000\nyears = 30\n\nmu = 0.0879\nsigma = 0.1475\n\nP0 = 1000\n\nr_30 = rng.normal(loc=mu, scale=sigma, size=(n_sims, years))\nP30 = P0 * np.prod(1 + r_30, axis=1)"
+  },
+  {
+    "objectID": "sc5_p.html#summary-loss-probability-55-and-95-return-levels-1",
+    "href": "sc5_p.html#summary-loss-probability-55-and-95-return-levels-1",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Summary: loss probability + 55% and 95% return levels",
+    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P30, initial_value=P0)\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n12415.86793\n9428.26966\n0.0021\n9.38506\n31.239121"
+  },
+  {
+    "objectID": "sc5_p.html#visualize-the-distribution",
+    "href": "sc5_p.html#visualize-the-distribution",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Visualize the distribution",
+    "text": "Visualize the distribution\n\n\nShow code\nplt.figure()\nplt.hist(P30, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"30-Year Final Value Distribution (Compounding)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
+  },
+  {
+    "objectID": "sc5_p.html#the-idea-3",
+    "href": "sc5_p.html#the-idea-3",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "The idea",
+    "text": "The idea\nIn real life, stocks and bonds don’t move independently.\nWe’ll simulate:\n\n30 years of stock returns\n30 years of bond returns\na target correlation (()) between them\nfinal values for two portfolio mixes:\n\nBalanced: 50% stocks / 50% bonds\nConservative: 30% stocks / 70% bonds\n\n\nWe’ll use a standard technique called Cholesky decomposition to create correlated random numbers."
+  },
+  {
+    "objectID": "sc5_p.html#simulate-correlated-stockbond-returns",
+    "href": "sc5_p.html#simulate-correlated-stockbond-returns",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Simulate correlated stock/bond returns",
+    "text": "Simulate correlated stock/bond returns\n\n\nShow code\ndef simulate_correlated_paths(n_sims: int, years: int, mu1: float, sd1: float, mu2: float, sd2: float, rho: float, seed: int):\n    \"\"\"Simulate two correlated normal return series using Cholesky.\"\"\"\n    rng_local = np.random.default_rng(seed)\n\n    # Independent standard normals\n    z = rng_local.normal(size=(n_sims, years, 2))\n\n    # Cholesky of correlation matrix\n    R = np.array([[1.0, rho],\n                  [rho, 1.0]])\n    L = np.linalg.cholesky(R)\n\n    # Correlate: (n_sims, years, 2)\n    x = z @ L.T\n\n    # Scale/shift to desired means and sds\n    r1 = mu1 + sd1 * x[:, :, 0]   # \"stock-like\"\n    r2 = mu2 + sd2 * x[:, :, 1]   # \"bond-like\"\n    return r1, r2\n\ndef terminal_value(initial: float, r_stock: np.ndarray, r_bond: np.ndarray, w_stock: float, w_bond: float) -&gt; np.ndarray:\n    \"\"\"Buy-and-hold compounding for two sleeves.\"\"\"\n    stock_final = (initial * w_stock) * np.prod(1 + r_stock, axis=1)\n    bond_final  = (initial * w_bond)  * np.prod(1 + r_bond,  axis=1)\n    return stock_final + bond_final\n\n\n\n\nShow code\nn_sims = 10_000\nyears = 30\nP0 = 1000\n\n# Simple teaching assumptions\nstock_mu, stock_sd = 0.0879, 0.1475\nbond_mu, bond_sd   = 0.04,   0.07\nrho = -0.2\n\nr_stock, r_bond = simulate_correlated_paths(\n    n_sims=n_sims, years=years,\n    mu1=stock_mu, sd1=stock_sd,\n    mu2=bond_mu,  sd2=bond_sd,\n    rho=rho, seed=SEED\n)\n\nbalanced = terminal_value(P0, r_stock, r_bond, w_stock=0.5, w_bond=0.5)\nconservative = terminal_value(P0, r_stock, r_bond, w_stock=0.3, w_bond=0.7)"
+  },
+  {
+    "objectID": "sc5_p.html#summary-tables-with-the-required-metrics",
+    "href": "sc5_p.html#summary-tables-with-the-required-metrics",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Summary tables (with the required metrics)",
+    "text": "Summary tables (with the required metrics)\n\n\nShow code\nsummary_bal = summarize_sim(balanced, initial_value=P0).assign(Strategy=\"Balanced 50/50\")\nsummary_cons = summarize_sim(conservative, initial_value=P0).assign(Strategy=\"Conservative 30/70\")\n\npd.concat([summary_bal, summary_cons], ignore_index=True)[\n    [\"Strategy\",\"Prob(Lose Money)\",\"55% Return Level\",\"95% Return Level\",\"Mean Final Value\",\"Median Final Value\"]\n]\n\n\n\n\n\n\n\n\n\nStrategy\nProb(Lose Money)\n55% Return Level\n95% Return Level\nMean Final Value\nMedian Final Value\n\n\n\n\n0\nBalanced 50/50\n0.0\n5.841402\n16.618149\n7870.016257\n6366.740481\n\n\n1\nConservative 30/70\n0.0\n4.503696\n10.755470\n6024.311174\n5216.056475"
+  },
+  {
+    "objectID": "sc5_p.html#visualize-both-distributions",
+    "href": "sc5_p.html#visualize-both-distributions",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Visualize both distributions",
+    "text": "Visualize both distributions\n\n\nShow code\nplt.figure()\nplt.hist(balanced, bins=50, alpha=0.7, label=\"Balanced 50/50\")\nplt.hist(conservative, bins=50, alpha=0.7, label=\"Conservative 30/70\")\nplt.axvline(P0, linewidth=2)\nplt.title(\"30-Year Final Value Distributions (Correlated Stocks & Bonds)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.legend()\nplt.show()"
+  },
+  {
+    "objectID": "sc5_p.html#key-takeaways",
+    "href": "sc5_p.html#key-takeaways",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Key takeaways",
+    "text": "Key takeaways\n\nSimulation gives you a distribution of outcomes, not a single forecast.\nAlways ask: “What is the probability of losing money?”\nQuantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.\nCompounding makes long-horizon outcomes skewed.\nCorrelation changes portfolio risk in ways you can’t see from single-asset simulations."
+  },
+  {
+    "objectID": "sc5_p.html#simple-upgrades-still-beginner-friendly",
+    "href": "sc5_p.html#simple-upgrades-still-beginner-friendly",
+    "title": "A Beginner’s Guide to Simulation (Python)",
+    "section": "Simple upgrades (still beginner-friendly)",
+    "text": "Simple upgrades (still beginner-friendly)\n\nUse monthly returns instead of yearly\nAdd inflation and compute “real” returns\nAdd withdrawals (retirement spending) to simulate sustainability\nCompare multiple asset mixes and summarize results in a table\nReplace Normal returns with:\n\nKDE (data-driven)\nStudent-t (fat tails)\nbootstrapping historical returns"
+  },
+  {
+    "objectID": "sc_r.html",
+    "href": "sc_r.html",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "",
+    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes."
+  },
+  {
+    "objectID": "sc_r.html#what-simulation-is-in-plain-language",
+    "href": "sc_r.html#what-simulation-is-in-plain-language",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "",
+    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes."
+  },
+  {
+    "objectID": "sc_r.html#setup-run-once",
+    "href": "sc_r.html#setup-run-once",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Setup (run once)",
+    "text": "Setup (run once)\n\n\nShow code\n# Base R is enough for most of this file\nlibrary(stats)\nlibrary(graphics)\n\n# Make results repeatable (same random numbers each run)\nSEED &lt;- 112358\nset.seed(SEED)\n\n# A small helper that summarizes a simulation in the same way every time\nsummarize_sim &lt;- function(final_values, initial_value = 1000) {\n  final_values &lt;- as.numeric(final_values)\n  returns &lt;- final_values / initial_value - 1\n\n  loss_prob &lt;- mean(final_values &lt; initial_value)\n  q55 &lt;- as.numeric(quantile(returns, 0.55, names = FALSE))\n  q95 &lt;- as.numeric(quantile(returns, 0.95, names = FALSE))\n\n  data.frame(\n    `Initial Value` = initial_value,\n    `Mean Final Value` = mean(final_values),\n    `Median Final Value` = median(final_values),\n    `Prob(Lose Money)` = loss_prob,\n    `55% Return Level` = q55,\n    `95% Return Level` = q95,\n    check.names = FALSE\n  )\n}\n\n\n\nWhat “55% and 95% level of return” means\nWhen we simulate many possible returns, we get a distribution.\n\nThe 55% level of return is the value where 55% of simulated returns are below it (a percentile).\nThe 95% level of return is the value where 95% of simulated returns are below it.\n\nWe also report:\n\nProbability of losing money = fraction of simulations where the final value is below the initial value."
+  },
+  {
+    "objectID": "sc_r.html#the-idea",
+    "href": "sc_r.html#the-idea",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "The idea",
+    "text": "The idea\nWe start with an investment of $1,000.\nWe assume the one-year return is random, and we model it with a Normal distribution:\n\naverage return (mean): 8.79%\ntypical variability (standard deviation): 14.75%\n\nThen we simulate 10,000 possible one-year outcomes."
+  },
+  {
+    "objectID": "sc_r.html#simulate-returns-and-final-values",
+    "href": "sc_r.html#simulate-returns-and-final-values",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Simulate returns and final values",
+    "text": "Simulate returns and final values\n\n\nShow code\nn_sims &lt;- 10000\nmu &lt;- 0.0879\nsigma &lt;- 0.1475\n\nP0 &lt;- 1000\nr &lt;- rnorm(n_sims, mean = mu, sd = sigma)\nP1 &lt;- P0 * (1 + r)"
+  },
+  {
+    "objectID": "sc_r.html#summary-loss-probability-55-and-95-return-levels",
+    "href": "sc_r.html#summary-loss-probability-55-and-95-return-levels",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Summary: loss probability + 55% and 95% return levels",
+    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P1, initial_value = P0)\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1086.578           1086.721           0.2776\n  55% Return Level 95% Return Level\n1        0.1041434        0.3301027"
+  },
+  {
+    "objectID": "sc_r.html#visualize-the-distribution-of-final-values",
+    "href": "sc_r.html#visualize-the-distribution-of-final-values",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Visualize the distribution of final values",
+    "text": "Visualize the distribution of final values\n\n\nShow code\nhist(P1, breaks = 50,\n     main = \"One-Year Final Value Distribution (Normal returns)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)"
+  },
+  {
+    "objectID": "sc_r.html#the-idea-1",
+    "href": "sc_r.html#the-idea-1",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "The idea",
+    "text": "The idea\nA Normal distribution is convenient, but real market returns can be skewed or have fat tails.\nHere we estimate the return distribution from historical S&P 500 data and simulate from that.\nWe’ll use:\n\nquantmod to download S&P 500 prices from Yahoo Finance\nannual returns from year-end prices\nKernel Density Estimation (KDE) to model the return distribution\nsampling from the KDE to generate new returns\n\n\nIf you can’t download data due to network limits or Yahoo rate limits, you can skip this section and still run the rest."
+  },
+  {
+    "objectID": "sc_r.html#download-prices-and-compute-annual-returns",
+    "href": "sc_r.html#download-prices-and-compute-annual-returns",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Download prices and compute annual returns",
+    "text": "Download prices and compute annual returns\n\n\nShow code\nhave_quantmod &lt;- requireNamespace(\"quantmod\", quietly = TRUE)\nhave_ks &lt;- requireNamespace(\"ks\", quietly = TRUE)\n\nhave_quantmod\n\n\n[1] TRUE\n\n\nShow code\nhave_ks\n\n\n[1] TRUE\n\n\n\n\nShow code\nif (!have_quantmod) {\n  message(\"Skipping data download (install quantmod with: install.packages('quantmod'))\")\n}\nif (!have_ks) {\n  message(\"Skipping KDE sampling (install ks with: install.packages('ks'))\")\n}\n\n\n\n\nShow code\nif (have_quantmod && have_ks) {\n  library(quantmod)\n  library(ks)\n\n  ticker &lt;- \"^GSPC\"\n\n  # Download daily data from Yahoo Finance (can fail if Yahoo blocks temporarily)\n  suppressWarnings(getSymbols(ticker, src = \"yahoo\", auto.assign = TRUE))\n\n  # quantmod names the object GSPC (removes ^)\n  px &lt;- Ad(GSPC)\n\n  # Year-end prices and annual returns\n  px_year_end &lt;- to.yearly(px, indexAt = \"lastof\", OHLC = FALSE)\n  hist_returns &lt;- as.numeric(ROC(px_year_end, type = \"discrete\"))[-1]  # drop first NA\n\n  print(summary(hist_returns))\n\n  hist(hist_returns, breaks = 30,\n       main = \"Historical S&P 500 Annual Returns\",\n       xlab = \"Annual Return\")\n}\n\n\n     Min.   1st Qu.    Median      Mean   3rd Qu.      Max. \n-0.384858  0.002422  0.134057  0.100599  0.233816  0.296013"
+  },
+  {
+    "objectID": "sc_r.html#fit-a-kde-and-simulate-new-returns",
+    "href": "sc_r.html#fit-a-kde-and-simulate-new-returns",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Fit a KDE and simulate new returns",
+    "text": "Fit a KDE and simulate new returns\n\n\nShow code\nif (have_quantmod && have_ks) {\n  bandwidth &lt;- 0.07  # simple starting choice\n\n  fhat &lt;- kde(x = hist_returns, h = bandwidth)\n\n  n_sims &lt;- 10000\n  sim_returns &lt;- as.numeric(rkde(fhat = fhat, n = n_sims))\n\n  P0 &lt;- 1000\n  P1_kde &lt;- P0 * (1 + sim_returns)\n\n  print(summarize_sim(P1_kde, initial_value = P0))\n\n  hist(sim_returns, breaks = 50,\n       main = \"Simulated Annual Returns (KDE)\",\n       xlab = \"Return\")\n\n  hist(P1_kde, breaks = 50,\n       main = \"One-Year Final Value Distribution (KDE returns)\",\n       xlab = \"Final Value\")\n  abline(v = P0, lwd = 2)\n}\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1099.608            1132.86           0.2387\n  55% Return Level 95% Return Level\n1        0.1528524         0.338603"
+  },
+  {
+    "objectID": "sc_r.html#the-idea-2",
+    "href": "sc_r.html#the-idea-2",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "The idea",
+    "text": "The idea\nSmall differences in yearly returns become big differences over many years because returns compound.\nWe simulate 30 years of returns and multiply them together:\n[ P_{30} = P_0 _{t=1}^{30}(1+r_t) ]\nTo keep it simple, we’ll use the same Normal return model as in section 1."
+  },
+  {
+    "objectID": "sc_r.html#simulate-30-year-final-values",
+    "href": "sc_r.html#simulate-30-year-final-values",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Simulate 30-year final values",
+    "text": "Simulate 30-year final values\n\n\nShow code\nn_sims &lt;- 10000\nyears &lt;- 30\n\nmu &lt;- 0.0879\nsigma &lt;- 0.1475\n\nP0 &lt;- 1000\n\nr_mat &lt;- matrix(rnorm(n_sims * years, mean = mu, sd = sigma),\n                nrow = n_sims, ncol = years)\n\nP30 &lt;- P0 * apply(1 + r_mat, 1, prod)"
+  },
+  {
+    "objectID": "sc_r.html#summary-loss-probability-55-and-95-return-levels-1",
+    "href": "sc_r.html#summary-loss-probability-55-and-95-return-levels-1",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Summary: loss probability + 55% and 95% return levels",
+    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P30, initial_value = P0)\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         12716.08           9616.372            0.002\n  55% Return Level 95% Return Level\n1         9.548549         32.08768"
+  },
+  {
+    "objectID": "sc_r.html#visualize-the-distribution",
+    "href": "sc_r.html#visualize-the-distribution",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Visualize the distribution",
+    "text": "Visualize the distribution\n\n\nShow code\nhist(P30, breaks = 50,\n     main = \"30-Year Final Value Distribution (Compounding)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)"
+  },
+  {
+    "objectID": "sc_r.html#the-idea-3",
+    "href": "sc_r.html#the-idea-3",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "The idea",
+    "text": "The idea\nIn real life, stocks and bonds don’t move independently.\nWe’ll simulate:\n\n30 years of stock returns\n30 years of bond returns\na target correlation (()) between them\nfinal values for two portfolio mixes:\n\nBalanced: 50% stocks / 50% bonds\nConservative: 30% stocks / 70% bonds\n\n\nWe’ll use a standard technique called Cholesky decomposition to create correlated random numbers."
+  },
+  {
+    "objectID": "sc_r.html#simulate-correlated-stockbond-returns",
+    "href": "sc_r.html#simulate-correlated-stockbond-returns",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Simulate correlated stock/bond returns",
+    "text": "Simulate correlated stock/bond returns\n\n\nShow code\nsimulate_correlated_paths &lt;- function(n_sims, years, mu1, sd1, mu2, sd2, rho) {\n  # Independent standard normals: array (n_sims, years, 2)\n  z &lt;- array(rnorm(n_sims * years * 2), dim = c(n_sims, years, 2))\n\n  # Cholesky of correlation matrix\n  R &lt;- matrix(c(1, rho, rho, 1), nrow = 2, byrow = TRUE)\n  L &lt;- chol(R)\n\n  # Apply correlation year-by-year (kept simple for readability)\n  x &lt;- z\n  for (i in 1:n_sims) {\n    for (t in 1:years) {\n      x[i, t, ] &lt;- as.numeric(z[i, t, ] %*% L)\n    }\n  }\n\n  # Scale/shift to desired means and sds\n  r1 &lt;- mu1 + sd1 * x[, , 1]  # \"stock-like\"\n  r2 &lt;- mu2 + sd2 * x[, , 2]  # \"bond-like\"\n  list(r_stock = r1, r_bond = r2)\n}\n\nterminal_value &lt;- function(initial, r_stock, r_bond, w_stock, w_bond) {\n  stock_final &lt;- (initial * w_stock) * apply(1 + r_stock, 1, prod)\n  bond_final  &lt;- (initial * w_bond)  * apply(1 + r_bond,  1, prod)\n  stock_final + bond_final\n}\n\n\n\n\nShow code\nn_sims &lt;- 10000\nyears &lt;- 30\nP0 &lt;- 1000\n\n# Simple teaching assumptions\nstock_mu &lt;- 0.0879\nstock_sd &lt;- 0.1475\nbond_mu  &lt;- 0.04\nbond_sd  &lt;- 0.07\nrho &lt;- -0.2\n\npaths &lt;- simulate_correlated_paths(n_sims, years, stock_mu, stock_sd, bond_mu, bond_sd, rho)\nr_stock &lt;- paths$r_stock\nr_bond  &lt;- paths$r_bond\n\nbalanced &lt;- terminal_value(P0, r_stock, r_bond, w_stock = 0.5, w_bond = 0.5)\nconservative &lt;- terminal_value(P0, r_stock, r_bond, w_stock = 0.3, w_bond = 0.7)"
+  },
+  {
+    "objectID": "sc_r.html#summary-tables-with-the-required-metrics",
+    "href": "sc_r.html#summary-tables-with-the-required-metrics",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Summary tables (with the required metrics)",
+    "text": "Summary tables (with the required metrics)\n\n\nShow code\nsummary_bal &lt;- summarize_sim(balanced, initial_value = P0)\nsummary_cons &lt;- summarize_sim(conservative, initial_value = P0)\n\nout &lt;- rbind(\n  cbind(Strategy = \"Balanced 50/50\", summary_bal),\n  cbind(Strategy = \"Conservative 30/70\", summary_cons)\n)\n\nout[, c(\"Strategy\",\"Prob(Lose Money)\",\"55% Return Level\",\"95% Return Level\",\"Mean Final Value\",\"Median Final Value\")]\n\n\n            Strategy Prob(Lose Money) 55% Return Level 95% Return Level\n1     Balanced 50/50                0         5.836782         16.62448\n2 Conservative 30/70                0         4.498479         10.75859\n  Mean Final Value Median Final Value\n1          7809.74           6372.450\n2          5983.44           5204.233"
+  },
+  {
+    "objectID": "sc_r.html#visualize-the-distributions",
+    "href": "sc_r.html#visualize-the-distributions",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Visualize the distributions",
+    "text": "Visualize the distributions\n\n\nShow code\nhist(balanced, breaks = 50,\n     main = \"30-Year Final Value Distribution (Balanced 50/50)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)\n\n\n\n\n\n\n\n\n\nShow code\nhist(conservative, breaks = 50,\n     main = \"30-Year Final Value Distribution (Conservative 30/70)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)"
+  },
+  {
+    "objectID": "sc_r.html#key-takeaways",
+    "href": "sc_r.html#key-takeaways",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Key takeaways",
+    "text": "Key takeaways\n\nSimulation gives you a distribution of outcomes, not a single forecast.\nAlways ask: “What is the probability of losing money?”\nQuantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.\nCompounding makes long-horizon outcomes skewed.\nCorrelation changes portfolio risk in ways you can’t see from single-asset simulations."
+  },
+  {
+    "objectID": "sc_r.html#simple-upgrades-still-beginner-friendly",
+    "href": "sc_r.html#simple-upgrades-still-beginner-friendly",
+    "title": "A Beginner’s Guide to Simulation (R)",
+    "section": "Simple upgrades (still beginner-friendly)",
+    "text": "Simple upgrades (still beginner-friendly)\n\nUse monthly returns instead of yearly\nAdd inflation and compute “real” returns\nAdd withdrawals (retirement spending) to simulate sustainability\nCompare multiple asset mixes and summarize results in a table\nReplace Normal returns with:\n\nKDE (data-driven)\nStudent-t (fat tails)\nbootstrapping historical returns"
+  },
+  {
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About",
+    "section": "",
+    "text": "About this site\n\n1 + 1\n\n[1] 2"
+  }
+]

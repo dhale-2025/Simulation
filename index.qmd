@@ -1,0 +1,6 @@
+---
+title: "Simulation"
+---
+
+This is a Python and R codebook to accompany the Simulation class from Spring 2026
+
