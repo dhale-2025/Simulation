@@ -1,16 +1,22 @@
 project:
-  type: website
+  type: book
   output-dir: docs
 
-website:
+book:
   title: "Simulation"
   navbar:
     left:
       - href: index.qmd
         text: Home
       - about.qmd
-      - sc5_p.qmd
-      - sc_r.qmd
+  chapters:
+    - index.qmd
+    - about.qmd
+    - sc5_p.qmd
+    - sc_r.qmd
+    - st6_p.qmd
+    - st2_r.qmd
+  downloads: [pdf]
 
 format:
   html:
@@ -19,6 +25,13 @@ format:
       - brand
     css: styles.css
     toc: true
+    number-sections: true
+  pdf:
+    documentclass: book
+    toc: true
+    number-sections: true
+    geometry:
+      - margin=1in
+      - landscape
 
 editor: visual
-

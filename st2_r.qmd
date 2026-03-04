@@ -1,0 +1,730 @@
+---
+title: "Simulation for Theory Understanding & Model Validation (R)"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-tools: true
+    df-print: paged
+  pdf:
+    toc: true
+execute:
+  warning: false
+  message: false
+---
+
+## Why simulation for these purposes?
+
+Simulation is a “controlled sandbox” for learning and validation:
+
+-   **Theory understanding:** create data from a known process and see what statistical theory predicts.
+-   **Model validation:** test whether your modeling workflow can discover *real* signal and how often it finds “signal” when there is none.
+
+We will walk through three simulations:
+
+1.  **Central Limit Theorem (CLT)**: why averages tend to look normal.
+2.  **Omitted Variable Bias (OVB)**: what goes wrong when you leave out an important predictor.
+3.  **Target shuffling (permutation tests)**: a practical way to detect “too-good-to-be-true” modeling results.
+
+------------------------------------------------------------------------
+
+## Setup
+
+```{r}
+# Core
+library(stats)
+library(graphics)
+
+set.seed(1234)  # reproducible randomness
+```
+
+### Helper functions
+
+```{r}
+standardize <- function(x) {
+  (x - mean(x)) / sd(x)
+}
+
+corr_cholesky <- function(rho) {
+  # R is a 2x2 correlation matrix; chol(R) returns an upper-triangular U such that t(U) %*% U = R
+  R <- matrix(c(1, rho,
+                rho, 1), nrow = 2, byrow = TRUE)
+  U <- chol(R)
+  U
+}
+
+# Fast OLS helpers (intercept always included)
+ols_fit <- function(y, X) {
+  # X can be a vector or matrix; returns coefficients and p-values
+  if (is.null(dim(X))) X <- matrix(X, ncol = 1)
+  n <- length(y)
+  k <- ncol(X)
+
+  X1 <- cbind(1, X)  # add intercept
+  p <- ncol(X1)      # parameters including intercept
+
+  XtX <- crossprod(X1)           # t(X1) %*% X1
+  Xty <- crossprod(X1, y)        # t(X1) %*% y
+  beta <- solve(XtX, Xty)        # coefficients
+
+  yhat <- as.vector(X1 %*% beta)
+  resid <- y - yhat
+
+  sse <- sum(resid^2)
+  s2 <- sse / (n - p)
+
+  vcov <- s2 * solve(XtX)
+  se <- sqrt(diag(vcov))
+
+  tstat <- beta / se
+  pval <- 2 * pt(-abs(tstat), df = n - p)
+
+  list(beta = beta, pval = pval, resid = resid, yhat = yhat)
+}
+
+adj_r2 <- function(y, X) {
+  if (is.null(dim(X))) X <- matrix(X, ncol = 1)
+  n <- length(y)
+  k <- ncol(X)
+
+  X1 <- cbind(1, X)
+  beta <- solve(crossprod(X1), crossprod(X1, y))
+  yhat <- as.vector(X1 %*% beta)
+
+  sse <- sum((y - yhat)^2)
+  sst <- sum((y - mean(y))^2)
+
+  r2 <- 1 - sse / sst
+  1 - (1 - r2) * (n - 1) / (n - k - 1)  # adjusted R^2
+}
+```
+
+------------------------------------------------------------------------
+
+## 1) Central Limit Theorem (CLT) via simulation
+
+### The idea
+
+The CLT says that when you take samples of sufficient size over and over, the **average** tends to look **approximately normal** as $n$ grows *even if the original data are not normal*.
+
+We’ll simulate repeated samples from different distributions and look at the **distribution of the sample mean**.
+
+### Simulation plan
+
+-   Choose a sample size $n$
+-   Repeat this many times:
+    -   draw $n$ random values
+    -   compute the mean
+-   Plot the distribution of those means
+
+```{r}
+# Controls
+n <- 10
+n_sims <- 10000
+
+# Each row is one sample of size n
+X_normal  <- matrix(rnorm(n_sims * n, mean = 2,  sd = 5),  nrow = n_sims, ncol = n, byrow = TRUE)
+X_uniform <- matrix(runif(n_sims * n, min = 5, max = 105), nrow = n_sims, ncol = n, byrow = TRUE)
+X_expon   <- matrix(rexp(n_sims * n, rate = 1) + 3,        nrow = n_sims, ncol = n, byrow = TRUE)
+
+m_normal  <- rowMeans(X_normal)
+m_uniform <- rowMeans(X_uniform)
+m_expon   <- rowMeans(X_expon)
+
+mean(m_normal); mean(m_uniform); mean(m_expon)
+```
+
+### Histograms of sample means
+
+```{r, fig.width=12, fig.height=4}
+par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
+
+hist(m_normal,  breaks = 50, main = "Means from Normal data",      xlab = "Sample mean")
+hist(m_uniform, breaks = 50, main = "Means from Uniform data",     xlab = "Sample mean")
+hist(m_expon,   breaks = 50, main = "Means from Exponential data", xlab = "Sample mean")
+
+par(mfrow = c(1, 1), mar = c(4, 4, 2, 1))
+```
+
+### Try increasing $n$
+
+```{r, fig.width=10, fig.height=7}
+simulate_means <- function(dist, n, n_sims) {
+  if (dist == "normal") {
+    X <- matrix(rnorm(n_sims * n, mean = 2, sd = 5), nrow = n_sims, byrow = TRUE)
+  } else if (dist == "uniform") {
+    X <- matrix(runif(n_sims * n, min = 5, max = 105), nrow = n_sims, byrow = TRUE)
+  } else if (dist == "exponential") {
+    X <- matrix(rexp(n_sims * n) + 3, nrow = n_sims, byrow = TRUE)
+  } else {
+    stop("dist must be 'normal', 'uniform', or 'exponential'")
+  }
+  rowMeans(X)
+}
+
+ns <- c(2, 5, 10, 30)
+dist <- "exponential"
+
+par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+for (n_i in ns) {
+  m <- simulate_means(dist, n_i, n_sims)
+  hist(m, breaks = 50, main = paste0("Exponential: means (n=", n_i, ")"), xlab = "Sample mean")
+}
+par(mfrow = c(1, 1), mar = c(4, 4, 2, 1))
+```
+
+### One more: a bimodal population
+
+Population: 50% $\\times \\mathcal{N}(2, 0.8)$ + 50% $\\times \\mathcal{N}(8, 0.8)$\
+Mean $\\approx 5$ and SD $\\approx 3.16$.
+
+```{r, fig.width=10, fig.height=10}
+bimodal_population <- function(size) {
+  mix <- runif(size)
+  ifelse(mix < 0.5,
+         rnorm(size, mean = 2, sd = 0.8),
+         rnorm(size, mean = 8, sd = 0.8))
+}
+
+population <- bimodal_population(100000)
+hist(population, breaks = 60,
+     main = "Bimodal Population: 50% N(2,0.8) + 50% N(8,0.8)",
+     xlab = "Value")
+
+cat("Population mean:", mean(population), "\\n")
+cat("Population sd:", sd(population), "\\n")
+
+simulate_sample_means <- function(sample_size, sims = 10000) {
+  means <- numeric(sims)
+  for (i in seq_len(sims)) {
+    means[i] <- mean(bimodal_population(sample_size))
+  }
+  means
+}
+
+means_5   <- simulate_sample_means(5)
+means_30  <- simulate_sample_means(30)
+means_100 <- simulate_sample_means(100)
+
+par(mfrow = c(3, 1), mar = c(4, 4, 2, 1))
+hist(means_5,   breaks = 50, main = "Sampling Distribution of Mean (n=5)",   xlab = "Sample mean")
+hist(means_30,  breaks = 50, main = "Sampling Distribution of Mean (n=30)",  xlab = "Sample mean")
+hist(means_100, breaks = 50, main = "Sampling Distribution of Mean (n=100)", xlab = "Sample mean")
+par(mfrow = c(1, 1), mar = c(4, 4, 2, 1))
+```
+
+------------------------------------------------------------------------
+
+## 2) Omitted Variable Bias (OVB) via simulation
+
+### The idea
+
+Suppose the *true* data generating process (DGP) is:
+
+$$
+Y = \\beta_0 + \\beta_1 X_1 + \\beta_2 X_2 + \\varepsilon
+$$
+
+If you fit the wrong model:
+
+$$
+Y \\approx \\beta_0 + \\beta_1 X_1 + \\varepsilon
+$$
+
+then the estimated $\\hat{\\beta}_1$ can be **biased** if:
+
+1.  $X_2$ is truly important ($\\beta_2 \\neq 0$), and\
+2.  $X_2$ is correlated with $X_1$.
+
+### Simulation plan
+
+We compare three situations across many simulated datasets:
+
+1.  **Correct model:** regress $Y$ on $X_1$ and $X_2$
+2.  **Omitted variable, correlated:** regress $Y$ on $X_1$ only, when $X_1$ and $X_2$ are correlated
+3.  **Omitted variable, uncorrelated:** regress $Y$ on $X_1$ only, when the omitted $X_2$ is not correlated with $X_1$
+
+We examine:
+
+-   distribution of $\\hat{\\beta}_1$
+-   distribution of the p-value for $X_1$
+-   how often the model says “$X_1$ is NOT significant” ($p > 0.05$)
+
+```{r}
+# Controls
+n <- 50
+n_sims <- 10000
+
+beta0 <- -13
+beta1 <- 1.21
+beta2 <- 3.45
+rho <- 0.6
+noise_sd <- 1.5
+
+U <- corr_cholesky(rho)  # upper-triangular
+```
+
+### Generate correlated predictors ($X_1, X_2$)
+
+Draw independent standard normals, then apply Cholesky transform:
+
+If `U <- chol(R)`, then `Z %*% U` has correlation matrix `R`.
+
+```{r}
+# Independent normals, shape = (n_sims*n, 2)
+Z <- matrix(rnorm(n_sims * n * 2), ncol = 2)
+
+# Correlated normals
+Xcorr <- Z %*% U
+
+# Put into simulation-by-row matrices
+X1      <- matrix(Xcorr[, 1], nrow = n_sims, ncol = n, byrow = TRUE)
+X2_corr <- matrix(Xcorr[, 2], nrow = n_sims, ncol = n, byrow = TRUE)
+
+# Uncorrelated X2
+X2_unc <- matrix(rnorm(n_sims * n), nrow = n_sims, ncol = n, byrow = TRUE)
+
+# Noise
+eps <- matrix(rnorm(n_sims * n, mean = 0, sd = noise_sd), nrow = n_sims, ncol = n, byrow = TRUE)
+
+# Outcomes
+Y_corr <- beta0 + beta1 * X1 + beta2 * X2_corr + eps
+Y_unc  <- beta0 + beta1 * X1 + beta2 * X2_unc  + eps
+
+dim(X1); dim(Y_corr)
+```
+
+### Fit models across simulations
+
+We’ll store the estimated coefficient on $X_1$ and its p-value.
+
+```{r}
+b1_correct   <- numeric(n_sims)
+b1_omit_corr <- numeric(n_sims)
+b1_omit_unc  <- numeric(n_sims)
+
+p1_correct   <- numeric(n_sims)
+p1_omit_corr <- numeric(n_sims)
+p1_omit_unc  <- numeric(n_sims)
+
+for (s in seq_len(n_sims)) {
+  # Correct model: Y_corr ~ X1 + X2_corr
+  fit_c <- ols_fit(Y_corr[s, ], cbind(X1[s, ], X2_corr[s, ]))
+  b1_correct[s] <- fit_c$beta[2]
+  p1_correct[s] <- fit_c$pval[2]
+
+  # Omitted X2 when correlated: Y_corr ~ X1
+  fit_oc <- ols_fit(Y_corr[s, ], X1[s, ])
+  b1_omit_corr[s] <- fit_oc$beta[2]
+  p1_omit_corr[s] <- fit_oc$pval[2]
+
+  # Omitted X2 when uncorrelated: Y_unc ~ X1
+  fit_ou <- ols_fit(Y_unc[s, ], X1[s, ])
+  b1_omit_unc[s] <- fit_ou$beta[2]
+  p1_omit_unc[s] <- fit_ou$pval[2]
+}
+
+mean(b1_correct); mean(b1_omit_corr); mean(b1_omit_unc)
+```
+
+### Coefficient distributions (focus on $\\hat{\\beta}_1$)
+
+```{r, fig.width=10, fig.height=10}
+par(mfrow = c(3, 1), mar = c(4, 4, 2, 1))
+
+hist(b1_correct, breaks = 60, main = "Correct model: distribution of b1 (X1)", xlab = "Estimated b1")
+abline(v = beta1, lwd = 2)
+
+hist(b1_omit_corr, breaks = 60, main = "Omitted X2 (correlated): distribution of b1 (X1)", xlab = "Estimated b1")
+abline(v = beta1, lwd = 2)
+
+hist(b1_omit_unc, breaks = 60, main = "Omitted X2 (uncorrelated): distribution of b1 (X1)", xlab = "Estimated b1")
+abline(v = beta1, lwd = 2)
+
+par(mfrow = c(1, 1), mar = c(4, 4, 2, 1))
+```
+
+### P-value distributions for $X_1$
+
+In the correlated-omitted-variable case, p-values for $X_1$ can become *extremely* small.\
+A standard histogram can look “empty” if everything piles up near 0.
+
+So we’ll do two views:
+
+1.  a **zoomed** p-value histogram, and\
+2.  a histogram of $-\\log_{10}(p)$.
+
+```{r, fig.width=10, fig.height=10}
+hist_pvals_zoom <- function(pvals, main, ref = 0.05) {
+  p <- pvals[is.finite(pvals)]
+  if (length(p) == 0) {
+    plot.new(); title(main); text(0.5, 0.5, "No finite p-values")
+    return(invisible(NULL))
+  }
+  upper <- as.numeric(quantile(p, 0.99))
+  upper <- max(upper, 1e-8)
+  upper <- min(upper, 1)
+
+  hist(p, breaks = 60, xlim = c(0, upper), main = main, xlab = "p-value (zoomed)")
+  if (upper >= ref) abline(v = ref, lwd = 2)
+}
+
+par(mfrow = c(3, 1), mar = c(4, 4, 2, 1))
+hist_pvals_zoom(p1_correct,   "Correct model: p-values for X1")
+hist_pvals_zoom(p1_omit_corr, "Omitted X2 (correlated): p-values for X1")
+hist_pvals_zoom(p1_omit_unc,  "Omitted X2 (uncorrelated): p-values for X1")
+par(mfrow = c(1, 1), mar = c(4, 4, 2, 1))
+```
+
+```{r, fig.width=10, fig.height=10}
+neglog10 <- function(p) {
+  p <- p[is.finite(p)]
+  p <- pmax(p, 1e-300)  # avoid log(0)
+  -log10(p)
+}
+
+par(mfrow = c(3, 1), mar = c(4, 4, 2, 1))
+
+hist(neglog10(p1_correct), breaks = 60,
+     main = "Correct model: -log10(p) for X1",
+     xlab = expression(-log[10](p)))
+abline(v = -log10(0.05), lwd = 2)
+
+hist(neglog10(p1_omit_corr), breaks = 60,
+     main = "Omitted X2 (correlated): -log10(p) for X1",
+     xlab = expression(-log[10](p)))
+abline(v = -log10(0.05), lwd = 2)
+
+hist(neglog10(p1_omit_unc), breaks = 60,
+     main = "Omitted X2 (uncorrelated): -log10(p) for X1",
+     xlab = expression(-log[10](p)))
+abline(v = -log10(0.05), lwd = 2)
+
+par(mfrow = c(1, 1), mar = c(4, 4, 2, 1))
+```
+
+### “How often is $X_1$ not significant?”
+
+```{r}
+not_sig_correct   <- mean(p1_correct > 0.05)   * 100
+not_sig_omit_corr <- mean(p1_omit_corr > 0.05) * 100
+not_sig_omit_unc  <- mean(p1_omit_unc > 0.05)  * 100
+
+data.frame(
+  Model = c("Correct: Y ~ X1 + X2",
+            "Omitted X2, correlated: Y ~ X1",
+            "Omitted X2, uncorrelated: Y ~ X1"),
+  pct_p_gt_0_05 = c(not_sig_correct, not_sig_omit_corr, not_sig_omit_unc)
+)
+```
+
+------------------------------------------------------------------------
+
+## 3) Target shuffling (permutation tests) for model validation
+
+### The idea
+
+**Target shuffling** is a simple sanity check:
+
+1.  Fit your model to the real target $Y$ and record a metric (e.g., adjusted $R^2$).
+2.  Shuffle $Y$ (break the relationship between features and target).
+3.  Fit the same model many times on shuffled targets.
+4.  Compare the real metric to the shuffled distribution.
+
+If the real metric is not clearly better than the shuffled distribution, your modeling results might not be trustworthy.
+
+------------------------------------------------------------------------
+
+### 3A) Fake data example (continuous target)
+
+We create a dataset where only two predictors really matter: $X_2$ and $X_8$.
+
+```{r}
+n <- 10000
+p <- 8
+
+X <- matrix(rnorm(n * p), nrow = n, ncol = p)
+err <- rnorm(n, mean = 0, sd = 8)
+
+# True DGP: Y = 5 + 2*X2 - 3*X8 + err
+Y <- 5 + 2 * X[, 2] - 3 * X[, 8] + err  # R is 1-indexed
+
+# All predictors
+true_adj_r2 <- adj_r2(Y, X)
+
+# "Real" model (only X2 and X8)
+real_adj_r2 <- adj_r2(Y, X[, c(2, 8)])
+
+cat(sprintf("Adjusted R^2 (REAL model: X2 + X8): %.4f\n", real_adj_r2))
+cat(sprintf("Adjusted R^2 (ALL predictors: X1..X8): %.4f\n", true_adj_r2))
+```
+
+Now shuffle $Y$ many times and refit the *same* model each time.
+
+```{r}
+n_perm <- 1000
+adj_r2_perm <- numeric(n_perm)
+
+for (i in seq_len(n_perm)) {
+  Y_shuff <- sample(Y, size = n, replace = FALSE)
+  adj_r2_perm[i] <- adj_r2(Y_shuff, X)
+}
+
+mean(adj_r2_perm); true_adj_r2
+```
+
+Plot the permutation distribution and mark the true result.
+
+```{r}
+hist(adj_r2_perm, breaks = 50,
+     main = "Target Shuffling: Adjusted R^2 under 'no relationship' vs. True model",
+     xlab = "Adjusted R^2")
+abline(v = true_adj_r2, lwd = 3)
+```
+
+A useful p-value-like summary:
+
+```{r}
+p_like <- mean(adj_r2_perm >= true_adj_r2)
+p_like
+```
+
+That value answers:
+
+> “If there were no true relationship, how often would we see an adjusted $R^2$ at least this large just by chance?”
+
+------------------------------------------------------------------------
+
+### 3B) How many “significant variables” appear by chance?
+
+Even with shuffled targets, some coefficients may look significant at the 0.05 level just by random luck.
+
+We’ll count, for each shuffled model, how many predictors show $p < 0.05$.
+
+```{r}
+sig_counts <- integer(n_perm)
+
+for (i in seq_len(n_perm)) {
+  Y_shuff <- sample(Y, size = n, replace = FALSE)
+
+  fit <- ols_fit(Y_shuff, X)
+  # p-values include intercept at index 1; predictors are 2..(p+1)
+  sig_counts[i] <- sum(fit$pval[-1] < 0.05)
+}
+
+head(sig_counts, 10); mean(sig_counts)
+```
+
+Histogram of “number of significant predictors” in shuffled data:
+
+```{r}
+hist(sig_counts,
+     breaks = seq(-0.5, p + 0.5, by = 1),
+     main = "Target Shuffling: # of 'significant' predictors (p<0.05) by chance",
+     xlab = "Count of significant predictors")
+```
+
+Compare to the true model’s number of significant predictors:
+
+```{r}
+fit_true <- ols_fit(Y, X)
+true_sig_count <- sum(fit_true$pval[-1] < 0.05)
+true_sig_count
+```
+
+------------------------------------------------------------------------
+
+## Summary: what you should take away
+
+### CLT
+
+-   Even when data are not normal, **averages** tend to become normal-looking as $n$ grows.
+-   Simulation is a fast way to “see” CLT, not just read it.
+
+### Omitted Variable Bias
+
+-   If you omit an important variable that is correlated with an included predictor, your coefficient estimates can become **biased**.
+-   If the omitted variable is *uncorrelated* with the included predictor, estimates are typically **unbiased** but **less precise** (standard errors get larger), which affects p-values and power.
+-   Simulation makes this obvious because we know the truth (the DGP).
+
+### Target shuffling
+
+-   A powerful sanity check: “If I break the relationship between $X$ and $Y$, do I still get great results?”
+-   Helps detect overfitting, leakage, and chance patterns—especially in small or noisy datasets.
+
+------------------------------------------------------------------------
+
+## Simulation fundamentals: distributions and relationships
+
+When you build a simulation, two questions matter more than anything else:
+
+1.  **What is the distribution of each variable?**\
+    (shape, range, skew, discrete vs continuous, heavy tails, etc.)
+2.  **What relationships should exist between variables?**\
+    (correlation, causal links, time dependence, constraints like “must sum to 100%,” etc.)
+
+If either part is unrealistic, your simulation can look “scientific” but teach the wrong lesson.
+
+------------------------------------------------------------------------
+
+## A menu of common distributions (and when to use them)
+
+Below are starter examples. In practice, you choose parameters using:
+
+-   historical data,
+-   domain knowledge,
+-   or expert judgement (e.g., best-case / expected / worst-case).
+
+### Normal (Gaussian)
+
+```{r}
+x <- rnorm(10000, mean = 0, sd = 1)
+hist(x, breaks = 60, main = "Normal(0,1)")
+```
+
+### Uniform
+
+```{r}
+x <- runif(10000, min = 0, max = 1)
+hist(x, breaks = 60, main = "Uniform(0,1)")
+```
+
+### Exponential
+
+```{r}
+x <- rexp(10000, rate = 1/2)  # mean = 2
+hist(x, breaks = 60, main = "Exponential(mean=2)")
+```
+
+### Binomial / Bernoulli
+
+```{r}
+bern <- rbinom(10000, size = 1, prob = 0.15)
+binom <- rbinom(10000, size = 20, prob = 0.15)
+
+table(bern)
+mean(binom)
+```
+
+### Poisson
+
+```{r}
+x <- rpois(10000, lambda = 3)
+hist(x, breaks = 0:15 - 0.5, main = "Poisson(lambda=3)", xlab = "Count")
+```
+
+### Lognormal
+
+```{r}
+x <- rlnorm(10000, meanlog = 0, sdlog = 0.6)
+hist(x, breaks = 60, main = "Lognormal(meanlog=0, sdlog=0.6)")
+```
+
+### Triangular (expert low / most-likely / high)
+
+Base R doesn’t include a triangular RNG by default, so here’s a simple inverse-CDF sampler.
+
+```{r}
+rtri <- function(n, left, mode, right) {
+  u <- runif(n)
+  c <- (mode - left) / (right - left)
+
+  x <- ifelse(u < c,
+              left + sqrt(u * (right - left) * (mode - left)),
+              right - sqrt((1 - u) * (right - left) * (right - mode)))
+  x
+}
+
+left <- 10; mode <- 18; right <- 40
+x <- rtri(10000, left, mode, right)
+hist(x, breaks = 60, main = sprintf("Triangular(%s,%s,%s)", left, mode, right))
+```
+
+### Beta (bounded 0–1)
+
+```{r}
+x <- rbeta(10000, shape1 = 2, shape2 = 8)
+hist(x, breaks = 60, main = "Beta(2,8)")
+```
+
+------------------------------------------------------------------------
+
+## Adding correlation between multiple variables
+
+### Big picture
+
+If you have multiple variables $X_1, X_2, \dots, X_k$, relationships often start with a **correlation matrix**:
+
+-   $\mathrm{Corr}(X_i, X_i) = 1$ on the diagonal\
+-   $\mathrm{Corr}(X_i, X_j)$ off-diagonal
+
+For $k$ variables, you need a $k \times k$ correlation matrix, not a single correlation number.
+
+### Correlation vs covariance
+
+-   A **correlation matrix** is unitless (values between -1 and 1).
+-   A **covariance matrix** has units, and depends on scale.
+
+If you start with a correlation matrix $R$ and standard deviations in a diagonal matrix $D$, then:
+
+$$
+\Sigma = D R D
+$$
+
+### Simulating correlated multivariate normal data
+
+```{r}
+cov_from_corr <- function(R, sds) {
+  D <- diag(sds)
+  D %*% R %*% D
+}
+
+simulate_mvnormal <- function(mu, cov, n) {
+  # chol(cov) returns upper U with t(U) %*% U = cov
+  U <- chol(cov)
+  Z <- matrix(rnorm(n * length(mu)), nrow = n, ncol = length(mu))
+  X <- Z %*% U
+  sweep(X, 2, mu, "+")
+}
+```
+
+#### Example with 3 variables and multiple correlations
+
+```{r}
+R <- matrix(c(
+  1.0, 0.6, 0.2,
+  0.6, 1.0, 0.4,
+  0.2, 0.4, 1.0
+), nrow = 3, byrow = TRUE)
+
+mu <- c(10, 50, 0)
+sds <- c(2, 10, 1.5)
+
+cov <- cov_from_corr(R, sds)
+X <- simulate_mvnormal(mu, cov, n = 10000)
+
+df <- as.data.frame(X)
+names(df) <- c("X1", "X2", "X3")
+
+cor(df)
+```
+
+### If you already have a covariance matrix
+
+```{r}
+cov2 <- matrix(c(
+  4, 12,
+  12, 100
+), nrow = 2, byrow = TRUE)
+
+mu2 <- c(10, 50)
+X2 <- simulate_mvnormal(mu2, cov2, n = 10000)
+
+df2 <- as.data.frame(X2)
+names(df2) <- c("A", "B")
+
+cov(df2)
+cor(df2)
+```

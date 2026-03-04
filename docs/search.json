@@ -4,279 +4,670 @@
     "href": "index.html",
     "title": "Simulation",
     "section": "",
-    "text": "This is a Python and R codebook to accompany the Simulation class from Spring 2026"
-  },
-  {
-    "objectID": "sc_r.html",
-    "href": "sc_r.html",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "",
-    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes based on varying inputs."
-  },
-  {
-    "objectID": "sc_r.html#what-simulation-is-in-plain-language",
-    "href": "sc_r.html#what-simulation-is-in-plain-language",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "",
-    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes based on varying inputs."
-  },
-  {
-    "objectID": "sc_r.html#setup-run-once",
-    "href": "sc_r.html#setup-run-once",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Setup (run once)",
-    "text": "Setup (run once)\n\n\nShow code\n# Base R is enough for most of this file\nlibrary(stats)\nlibrary(graphics)\n\n# Make results repeatable (same random numbers each run)\nSEED &lt;- 112358\nset.seed(SEED)\n\n# A small helper that summarizes a simulation in the same way every time\nsummarize_sim &lt;- function(final_values, initial_value = 1000) {\n  final_values &lt;- as.numeric(final_values)\n  returns &lt;- final_values / initial_value - 1\n\n  loss_prob &lt;- mean(final_values &lt; initial_value)\n  q55 &lt;- as.numeric(quantile(returns, 0.55, names = FALSE))\n  q95 &lt;- as.numeric(quantile(returns, 0.95, names = FALSE))\n\n  data.frame(\n    `Initial Value` = initial_value,\n    `Mean Final Value` = mean(final_values),\n    `Median Final Value` = median(final_values),\n    `Prob(Lose Money)` = loss_prob,\n    `55% Return Level` = q55,\n    `95% Return Level` = q95,\n    check.names = FALSE\n  )\n}\n\n\n\nWhat “55% and 95% level of return” means\nWhen we simulate many possible returns, we get a distribution.\n\nThe 55% level of return is the value where 55% of simulated returns are below it (a percentile).\nThe 95% level of return is the value where 95% of simulated returns are below it.\n\nWe also report:\n\nProbability of losing money = fraction of simulations where the final value is below the initial value."
-  },
-  {
-    "objectID": "sc_r.html#the-idea",
-    "href": "sc_r.html#the-idea",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "The idea",
-    "text": "The idea\nWe start with an investment of $1,000.\nWe assume the one-year return is random, and we model it with a Normal distribution:\n\naverage return (mean): 8.79%\ntypical variability (standard deviation): 14.75%\n\nThen we simulate 10,000 possible one-year outcomes."
-  },
-  {
-    "objectID": "sc_r.html#simulate-returns-and-final-values",
-    "href": "sc_r.html#simulate-returns-and-final-values",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Simulate returns and final values",
-    "text": "Simulate returns and final values\n\n\nShow code\nn_sims &lt;- 10000\nmu &lt;- 0.0879\nsigma &lt;- 0.1475\n\nP0 &lt;- 1000\nr &lt;- rnorm(n_sims, mean = mu, sd = sigma)\nP1 &lt;- P0 * (1 + r)"
-  },
-  {
-    "objectID": "sc_r.html#summary-loss-probability-55-and-95-return-levels",
-    "href": "sc_r.html#summary-loss-probability-55-and-95-return-levels",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Summary: loss probability + 55% and 95% return levels",
-    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P1, initial_value = P0)\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1086.578           1086.721           0.2776\n  55% Return Level 95% Return Level\n1        0.1041434        0.3301027"
-  },
-  {
-    "objectID": "sc_r.html#visualize-the-distribution-of-final-values",
-    "href": "sc_r.html#visualize-the-distribution-of-final-values",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Visualize the distribution of final values",
-    "text": "Visualize the distribution of final values\n\n\nShow code\nhist(P1, breaks = 50,\n     main = \"One-Year Final Value Distribution (Normal returns)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)"
-  },
-  {
-    "objectID": "sc_r.html#the-idea-1",
-    "href": "sc_r.html#the-idea-1",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "The idea",
-    "text": "The idea\nA Normal distribution is convenient, but real market returns can be skewed or have fat tails.\nHere we estimate the return distribution from historical S&P 500 data and simulate from that.\nWe’ll use:\n\nquantmod to download S&P 500 prices from Yahoo Finance\nannual returns from year-end prices\nKernel Density Estimation (KDE) to model the return distribution\nsampling from the KDE to generate new returns\n\n\nIf you can’t download data due to network limits or Yahoo rate limits, you can skip this section and still run the rest."
-  },
-  {
-    "objectID": "sc_r.html#download-prices-and-compute-annual-returns",
-    "href": "sc_r.html#download-prices-and-compute-annual-returns",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Download prices and compute annual returns",
-    "text": "Download prices and compute annual returns\n\n\nShow code\nhave_quantmod &lt;- requireNamespace(\"quantmod\", quietly = TRUE)\nhave_ks &lt;- requireNamespace(\"ks\", quietly = TRUE)\n\nhave_quantmod\n\n\n[1] TRUE\n\n\nShow code\nhave_ks\n\n\n[1] TRUE\n\n\n\n\nShow code\nif (!have_quantmod) {\n  message(\"Skipping data download (install quantmod with: install.packages('quantmod'))\")\n}\nif (!have_ks) {\n  message(\"Skipping KDE sampling (install ks with: install.packages('ks'))\")\n}\n\n\n\n\nShow code\nif (have_quantmod && have_ks) {\n  library(quantmod)\n  library(ks)\n\n  ticker &lt;- \"^GSPC\"\n\n  # Download daily data from Yahoo Finance (can fail if Yahoo blocks temporarily)\n  suppressWarnings(getSymbols(ticker, src = \"yahoo\", auto.assign = TRUE))\n\n  # quantmod names the object GSPC (removes ^)\n  px &lt;- Ad(GSPC)\n\n  # Year-end prices and annual returns\n  px_year_end &lt;- to.yearly(px, indexAt = \"lastof\", OHLC = FALSE)\n  hist_returns &lt;- as.numeric(ROC(px_year_end, type = \"discrete\"))[-1]  # drop first NA\n\n  print(summary(hist_returns))\n\n  hist(hist_returns, breaks = 30,\n       main = \"Historical S&P 500 Annual Returns\",\n       xlab = \"Annual Return\")\n}\n\n\n     Min.   1st Qu.    Median      Mean   3rd Qu.      Max. \n-0.384858  0.002422  0.134057  0.100599  0.233816  0.296013"
-  },
-  {
-    "objectID": "sc_r.html#fit-a-kde-and-simulate-new-returns",
-    "href": "sc_r.html#fit-a-kde-and-simulate-new-returns",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Fit a KDE and simulate new returns",
-    "text": "Fit a KDE and simulate new returns\n\n\nShow code\nif (have_quantmod && have_ks) {\n  bandwidth &lt;- 0.07  # simple starting choice\n\n  fhat &lt;- kde(x = hist_returns, h = bandwidth)\n\n  n_sims &lt;- 10000\n  sim_returns &lt;- as.numeric(rkde(fhat = fhat, n = n_sims))\n\n  P0 &lt;- 1000\n  P1_kde &lt;- P0 * (1 + sim_returns)\n\n  print(summarize_sim(P1_kde, initial_value = P0))\n\n  hist(sim_returns, breaks = 50,\n       main = \"Simulated Annual Returns (KDE)\",\n       xlab = \"Return\")\n\n  hist(P1_kde, breaks = 50,\n       main = \"One-Year Final Value Distribution (KDE returns)\",\n       xlab = \"Final Value\")\n  abline(v = P0, lwd = 2)\n}\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1099.608            1132.86           0.2387\n  55% Return Level 95% Return Level\n1        0.1528524         0.338603"
-  },
-  {
-    "objectID": "sc_r.html#the-idea-2",
-    "href": "sc_r.html#the-idea-2",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "The idea",
-    "text": "The idea\nSmall differences in yearly returns become big differences over many years because returns compound.\nWe simulate 30 years of returns and multiply them together:\n[ P_{30} = P_0 _{t=1}^{30}(1+r_t) ]\nTo keep it simple, we’ll use the same Normal return model as in section 1."
-  },
-  {
-    "objectID": "sc_r.html#simulate-30-year-final-values",
-    "href": "sc_r.html#simulate-30-year-final-values",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Simulate 30-year final values",
-    "text": "Simulate 30-year final values\n\n\nShow code\nn_sims &lt;- 10000\nyears &lt;- 30\n\nmu &lt;- 0.0879\nsigma &lt;- 0.1475\n\nP0 &lt;- 1000\n\nr_mat &lt;- matrix(rnorm(n_sims * years, mean = mu, sd = sigma),\n                nrow = n_sims, ncol = years)\n\nP30 &lt;- P0 * apply(1 + r_mat, 1, prod)"
-  },
-  {
-    "objectID": "sc_r.html#summary-loss-probability-55-and-95-return-levels-1",
-    "href": "sc_r.html#summary-loss-probability-55-and-95-return-levels-1",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Summary: loss probability + 55% and 95% return levels",
-    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P30, initial_value = P0)\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         12716.08           9616.372            0.002\n  55% Return Level 95% Return Level\n1         9.548549         32.08768"
-  },
-  {
-    "objectID": "sc_r.html#visualize-the-distribution",
-    "href": "sc_r.html#visualize-the-distribution",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Visualize the distribution",
-    "text": "Visualize the distribution\n\n\nShow code\nhist(P30, breaks = 50,\n     main = \"30-Year Final Value Distribution (Compounding)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)"
-  },
-  {
-    "objectID": "sc_r.html#the-idea-3",
-    "href": "sc_r.html#the-idea-3",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "The idea",
-    "text": "The idea\nIn real life, stocks and bonds don’t move independently.\nWe’ll simulate:\n\n30 years of stock returns\n30 years of bond returns\na target correlation (()) between them\nfinal values for two portfolio mixes:\n\nBalanced: 50% stocks / 50% bonds\nConservative: 30% stocks / 70% bonds\n\n\nWe’ll use a standard technique called Cholesky decomposition to create correlated random numbers."
-  },
-  {
-    "objectID": "sc_r.html#simulate-correlated-stockbond-returns",
-    "href": "sc_r.html#simulate-correlated-stockbond-returns",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Simulate correlated stock/bond returns",
-    "text": "Simulate correlated stock/bond returns\n\n\nShow code\nsimulate_correlated_paths &lt;- function(n_sims, years, mu1, sd1, mu2, sd2, rho) {\n  # Independent standard normals: array (n_sims, years, 2)\n  z &lt;- array(rnorm(n_sims * years * 2), dim = c(n_sims, years, 2))\n\n  # Cholesky of correlation matrix\n  R &lt;- matrix(c(1, rho, rho, 1), nrow = 2, byrow = TRUE)\n  L &lt;- chol(R)\n\n  # Apply correlation year-by-year\n  x &lt;- z\n  for (i in 1:n_sims) {\n    for (t in 1:years) {\n      x[i, t, ] &lt;- as.numeric(z[i, t, ] %*% L)\n    }\n  }\n\n  # Scale/shift to desired means and sds\n  r1 &lt;- mu1 + sd1 * x[, , 1]  # \"stock-like\"\n  r2 &lt;- mu2 + sd2 * x[, , 2]  # \"bond-like\"\n  list(r_stock = r1, r_bond = r2)\n}\n\nterminal_value &lt;- function(initial, r_stock, r_bond, w_stock, w_bond) {\n  stock_final &lt;- (initial * w_stock) * apply(1 + r_stock, 1, prod)\n  bond_final  &lt;- (initial * w_bond)  * apply(1 + r_bond,  1, prod)\n  stock_final + bond_final\n}\n\n\n\n\nShow code\nn_sims &lt;- 10000\nyears &lt;- 30\nP0 &lt;- 1000\n\n# Simple teaching assumptions\nstock_mu &lt;- 0.0879\nstock_sd &lt;- 0.1475\nbond_mu  &lt;- 0.04\nbond_sd  &lt;- 0.07\nrho &lt;- -0.2\n\npaths &lt;- simulate_correlated_paths(n_sims, years, stock_mu, stock_sd, bond_mu, bond_sd, rho)\nr_stock &lt;- paths$r_stock\nr_bond  &lt;- paths$r_bond\n\nbalanced &lt;- terminal_value(P0, r_stock, r_bond, w_stock = 0.5, w_bond = 0.5)\nconservative &lt;- terminal_value(P0, r_stock, r_bond, w_stock = 0.3, w_bond = 0.7)"
-  },
-  {
-    "objectID": "sc_r.html#summary-tables-with-the-required-metrics",
-    "href": "sc_r.html#summary-tables-with-the-required-metrics",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Summary tables (with the required metrics)",
-    "text": "Summary tables (with the required metrics)\n\n\nShow code\nsummary_bal &lt;- summarize_sim(balanced, initial_value = P0)\nsummary_cons &lt;- summarize_sim(conservative, initial_value = P0)\n\nout &lt;- rbind(\n  cbind(Strategy = \"Balanced 50/50\", summary_bal),\n  cbind(Strategy = \"Conservative 30/70\", summary_cons)\n)\n\nout[, c(\"Strategy\",\"Prob(Lose Money)\",\"55% Return Level\",\"95% Return Level\",\"Mean Final Value\",\"Median Final Value\")]\n\n\n            Strategy Prob(Lose Money) 55% Return Level 95% Return Level\n1     Balanced 50/50                0         5.836782         16.62448\n2 Conservative 30/70                0         4.498479         10.75859\n  Mean Final Value Median Final Value\n1          7809.74           6372.450\n2          5983.44           5204.233"
-  },
-  {
-    "objectID": "sc_r.html#visualize-the-distributions",
-    "href": "sc_r.html#visualize-the-distributions",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Visualize the distributions",
-    "text": "Visualize the distributions\n\n\nShow code\nhist(balanced, breaks = 50,\n     main = \"30-Year Final Value Distribution (Balanced 50/50)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)\n\n\n\n\n\n\n\n\n\nShow code\nhist(conservative, breaks = 50,\n     main = \"30-Year Final Value Distribution (Conservative 30/70)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)"
-  },
-  {
-    "objectID": "sc_r.html#key-takeaways",
-    "href": "sc_r.html#key-takeaways",
-    "title": "Core Concepts in Simulation (R)",
-    "section": "Key takeaways",
-    "text": "Key takeaways\n\nSimulation gives you a distribution of outcomes, not a single forecast.\nAlways ask: “What is the probability of losing money?”\nQuantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.\nCompounding makes long-horizon outcomes skewed.\nCorrelation changes portfolio risk in ways you can’t see from single-asset simulations."
-  },
-  {
-    "objectID": "sc5_p.html",
-    "href": "sc5_p.html",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "",
-    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes based on varying inputs."
-  },
-  {
-    "objectID": "sc5_p.html#what-simulation-is-in-plain-language",
-    "href": "sc5_p.html#what-simulation-is-in-plain-language",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "",
-    "text": "Simulation is a way to answer questions like:\n\n“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”\n\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes based on varying inputs."
-  },
-  {
-    "objectID": "sc5_p.html#setup-run-once",
-    "href": "sc5_p.html#setup-run-once",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Setup (run once)",
-    "text": "Setup (run once)\n\n\nShow code\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\n\n\n\nShow code\n# Make results repeatable (same random numbers each run)\nSEED = 112358\nrng = np.random.default_rng(SEED)\n\ndef summarize_sim(final_values: np.ndarray, initial_value: float = 1000.0) -&gt; pd.DataFrame:\n    \"\"\"One-row summary: loss probability + 55% and 95% return levels.\"\"\"\n    final_values = np.asarray(final_values, dtype=float)\n    returns = final_values / initial_value - 1.0\n\n    loss_prob = float(np.mean(final_values &lt; initial_value))\n    q55 = float(np.quantile(returns, 0.55))\n    q95 = float(np.quantile(returns, 0.95))\n\n    return pd.DataFrame({\n        \"Initial Value\": [initial_value],\n        \"Mean Final Value\": [float(final_values.mean())],\n        \"Median Final Value\": [float(np.median(final_values))],\n        \"Prob(Lose Money)\": [loss_prob],\n        \"55% Return Level\": [q55],\n        \"95% Return Level\": [q95],\n    })\n\n\n\nWhat “55% and 95% level of return” means\nWhen we simulate many possible returns, we get a distribution.\n\nThe 55% level of return is the value where 55% of simulated returns are below it (a percentile).\nThe 95% level of return is the value where 95% of simulated returns are below it.\n\nWe also report:\n\nProbability of losing money = fraction of simulations where the final value is below the initial value."
-  },
-  {
-    "objectID": "sc5_p.html#the-idea",
-    "href": "sc5_p.html#the-idea",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "The idea",
-    "text": "The idea\nWe start with an investment of $1,000.\nWe assume the one-year return is random, and we model it with a Normal distribution:\n\naverage return (mean): 8.79%\ntypical variability (standard deviation): 14.75%\n\nThen we simulate 10,000 possible one-year outcomes."
-  },
-  {
-    "objectID": "sc5_p.html#simulate-returns-and-final-values",
-    "href": "sc5_p.html#simulate-returns-and-final-values",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Simulate returns and final values",
-    "text": "Simulate returns and final values\n\n\nShow code\nn_sims = 10_000\nmu = 0.0879\nsigma = 0.1475\n\nP0 = 1000\nr = rng.normal(loc=mu, scale=sigma, size=n_sims)   # simulated 1-year returns\nP1 = P0 * (1 + r)                                  # simulated final values"
-  },
-  {
-    "objectID": "sc5_p.html#summary-loss-probability-55-and-95-return-levels",
-    "href": "sc5_p.html#summary-loss-probability-55-and-95-return-levels",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Summary: loss probability + 55% and 95% return levels",
-    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P1, initial_value=P0)\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1088.026958\n1087.525098\n0.2738\n0.105906\n0.327105"
-  },
-  {
-    "objectID": "sc5_p.html#visualize-the-distribution-of-final-values",
-    "href": "sc5_p.html#visualize-the-distribution-of-final-values",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Visualize the distribution of final values",
-    "text": "Visualize the distribution of final values\n\n\nShow code\nplt.figure()\nplt.hist(P1, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"One-Year Final Value Distribution (Normal returns)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
-  },
-  {
-    "objectID": "sc5_p.html#the-idea-1",
-    "href": "sc5_p.html#the-idea-1",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "The idea",
-    "text": "The idea\nA Normal distribution is convenient, but real market returns can be skewed or have fat tails.\nHere we estimate the return distribution from historical S&P 500 data and simulate from that.\nWe’ll use:\n\nyfinance to download S&P 500 prices\na Kernel Density Estimate (KDE) to model the return distribution\nsampling from the KDE to generate new returns\n\n\nIf you can’t download data due to network limits or rate limits, you can skip this section and still run the rest."
-  },
-  {
-    "objectID": "sc5_p.html#download-prices-and-compute-annual-returns",
-    "href": "sc5_p.html#download-prices-and-compute-annual-returns",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Download prices and compute annual returns",
-    "text": "Download prices and compute annual returns\n\n\nShow code\ntry:\n    import yfinance as yf\n    HAVE_YFINANCE = True\nexcept Exception:\n    HAVE_YFINANCE = False\n\nHAVE_YFINANCE\n\n\nTrue\n\n\n\n\nShow code\ndef get_close_series(raw: pd.DataFrame, ticker: str) -&gt; pd.Series:\n    \"\"\"Extract a Close price series from yfinance output (handles MultiIndex columns).\"\"\"\n    if raw is None or raw.empty:\n        raise ValueError(\"No data returned. Try re-running, reducing the date range, or waiting a bit.\")\n\n    if isinstance(raw.columns, pd.MultiIndex):\n        # Usually: level 0 = field (Open/High/Low/Close), level 1 = ticker\n        if \"Close\" not in raw.columns.get_level_values(0):\n            raise KeyError(f\"'Close' not found in fields: {raw.columns.get_level_values(0).unique().tolist()}\")\n        close_df = raw[\"Close\"]\n        if isinstance(close_df, pd.DataFrame):\n            if ticker in close_df.columns:\n                return close_df[ticker].dropna()\n            # If only one column exists, take it\n            if close_df.shape[1] == 1:\n                return close_df.iloc[:, 0].dropna()\n            return close_df.iloc[:, 0].dropna()\n        return close_df.dropna()\n\n    # Flat columns\n    if \"Close\" in raw.columns:\n        return raw[\"Close\"].dropna()\n\n    raise KeyError(f\"Couldn't find 'Close' in columns: {list(raw.columns)}\")\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    ticker = \"^GSPC\"\n    raw = yf.download(ticker, start=\"1950-01-01\", progress=False, auto_adjust=True)\n    close = get_close_series(raw, ticker=ticker)\n\n    px_year_end = close.resample(\"YE\").last()\n    hist_returns = px_year_end.pct_change().dropna()\n    display(hist_returns.describe())\nelse:\n    print(\"yfinance not available in this environment. Install with: pip install yfinance\")\n\n\ncount    76.000000\nmean      0.092877\nstd       0.164945\nmin      -0.384858\n25%      -0.001840\n50%       0.120442\n75%       0.209799\nmax       0.450222\nName: ^GSPC, dtype: float64\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    plt.figure()\n    plt.hist(hist_returns, bins=30)\n    plt.title(\"Historical S&P 500 Annual Returns\")\n    plt.xlabel(\"Annual Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()"
-  },
-  {
-    "objectID": "sc5_p.html#fit-a-kde-and-simulate-new-returns",
-    "href": "sc5_p.html#fit-a-kde-and-simulate-new-returns",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Fit a KDE and simulate new returns",
-    "text": "Fit a KDE and simulate new returns\n\n\nShow code\ntry:\n    from sklearn.neighbors import KernelDensity\n    HAVE_SKLEARN = True\nexcept Exception:\n    HAVE_SKLEARN = False\n\nHAVE_SKLEARN\n\n\nTrue\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    bandwidth = 0.07  # simple starting choice\n\n    kde = KernelDensity(kernel=\"gaussian\", bandwidth=bandwidth)\n    kde.fit(hist_returns.to_numpy().reshape(-1, 1))\n\n    sim_returns = kde.sample(n_sims, random_state=SEED).reshape(-1)\n\n    P0 = 1000\n    P1_kde = P0 * (1 + sim_returns)\n\n    display(summarize_sim(P1_kde, initial_value=P0))\nelse:\n    print(\"Skipping KDE simulation (need yfinance and scikit-learn).\")\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1091.809236\n1106.995704\n0.2943\n0.130517\n0.357491\n\n\n\n\n\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    plt.figure()\n    plt.hist(sim_returns, bins=50)\n    plt.title(\"Simulated Annual Returns (KDE)\")\n    plt.xlabel(\"Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()\n\n    plt.figure()\n    plt.hist(P1_kde, bins=50)\n    plt.axvline(P0, linewidth=2)\n    plt.title(\"One-Year Final Value Distribution (KDE returns)\")\n    plt.xlabel(\"Final Value\")\n    plt.ylabel(\"Frequency\")\n    plt.show()"
-  },
-  {
-    "objectID": "sc5_p.html#the-idea-2",
-    "href": "sc5_p.html#the-idea-2",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "The idea",
-    "text": "The idea\nSmall differences in yearly returns become big differences over many years because returns compound.\nWe simulate 30 years of returns and multiply them together:\n[ P_{30} = P_0 _{t=1}^{30}(1+r_t) ]\nTo keep it simple, we’ll use the same Normal return model as in section 1."
-  },
-  {
-    "objectID": "sc5_p.html#simulate-30-year-final-values",
-    "href": "sc5_p.html#simulate-30-year-final-values",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Simulate 30-year final values",
-    "text": "Simulate 30-year final values\n\n\nShow code\nn_sims = 10_000\nyears = 30\n\nmu = 0.0879\nsigma = 0.1475\n\nP0 = 1000\n\nr_30 = rng.normal(loc=mu, scale=sigma, size=(n_sims, years))\nP30 = P0 * np.prod(1 + r_30, axis=1)"
-  },
-  {
-    "objectID": "sc5_p.html#summary-loss-probability-55-and-95-return-levels-1",
-    "href": "sc5_p.html#summary-loss-probability-55-and-95-return-levels-1",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Summary: loss probability + 55% and 95% return levels",
-    "text": "Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P30, initial_value=P0)\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n12415.86793\n9428.26966\n0.0021\n9.38506\n31.239121"
-  },
-  {
-    "objectID": "sc5_p.html#visualize-the-distribution",
-    "href": "sc5_p.html#visualize-the-distribution",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Visualize the distribution",
-    "text": "Visualize the distribution\n\n\nShow code\nplt.figure()\nplt.hist(P30, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"30-Year Final Value Distribution (Compounding)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()"
-  },
-  {
-    "objectID": "sc5_p.html#the-idea-3",
-    "href": "sc5_p.html#the-idea-3",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "The idea",
-    "text": "The idea\nIn real life, stocks and bonds don’t move independently.\nWe’ll simulate:\n\n30 years of stock returns\n30 years of bond returns\na target correlation (()) between them\nfinal values for two portfolio mixes:\n\nBalanced: 50% stocks / 50% bonds\nConservative: 30% stocks / 70% bonds\n\n\nWe’ll use a standard technique called Cholesky decomposition to create correlated random numbers."
-  },
-  {
-    "objectID": "sc5_p.html#simulate-correlated-stockbond-returns",
-    "href": "sc5_p.html#simulate-correlated-stockbond-returns",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Simulate correlated stock/bond returns",
-    "text": "Simulate correlated stock/bond returns\n\n\nShow code\ndef simulate_correlated_paths(n_sims: int, years: int, mu1: float, sd1: float, mu2: float, sd2: float, rho: float, seed: int):\n    \"\"\"Simulate two correlated normal return series using Cholesky.\"\"\"\n    rng_local = np.random.default_rng(seed)\n\n    # Independent standard normals\n    z = rng_local.normal(size=(n_sims, years, 2))\n\n    # Cholesky of correlation matrix\n    R = np.array([[1.0, rho],\n                  [rho, 1.0]])\n    L = np.linalg.cholesky(R)\n\n    # Correlate: (n_sims, years, 2)\n    x = z @ L.T\n\n    # Scale/shift to desired means and sds\n    r1 = mu1 + sd1 * x[:, :, 0]   # \"stock-like\"\n    r2 = mu2 + sd2 * x[:, :, 1]   # \"bond-like\"\n    return r1, r2\n\ndef terminal_value(initial: float, r_stock: np.ndarray, r_bond: np.ndarray, w_stock: float, w_bond: float) -&gt; np.ndarray:\n    \"\"\"Buy-and-hold compounding for two sleeves.\"\"\"\n    stock_final = (initial * w_stock) * np.prod(1 + r_stock, axis=1)\n    bond_final  = (initial * w_bond)  * np.prod(1 + r_bond,  axis=1)\n    return stock_final + bond_final\n\n\n\n\nShow code\nn_sims = 10_000\nyears = 30\nP0 = 1000\n\n# assumptions\nstock_mu, stock_sd = 0.0879, 0.1475\nbond_mu, bond_sd   = 0.04,   0.07\nrho = -0.2\n\nr_stock, r_bond = simulate_correlated_paths(\n    n_sims=n_sims, years=years,\n    mu1=stock_mu, sd1=stock_sd,\n    mu2=bond_mu,  sd2=bond_sd,\n    rho=rho, seed=SEED\n)\n\nbalanced = terminal_value(P0, r_stock, r_bond, w_stock=0.5, w_bond=0.5)\nconservative = terminal_value(P0, r_stock, r_bond, w_stock=0.3, w_bond=0.7)"
-  },
-  {
-    "objectID": "sc5_p.html#summary-tables-with-the-required-metrics",
-    "href": "sc5_p.html#summary-tables-with-the-required-metrics",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Summary tables (with the required metrics)",
-    "text": "Summary tables (with the required metrics)\n\n\nShow code\nsummary_bal = summarize_sim(balanced, initial_value=P0).assign(Strategy=\"Balanced 50/50\")\nsummary_cons = summarize_sim(conservative, initial_value=P0).assign(Strategy=\"Conservative 30/70\")\n\npd.concat([summary_bal, summary_cons], ignore_index=True)[\n    [\"Strategy\",\"Prob(Lose Money)\",\"55% Return Level\",\"95% Return Level\",\"Mean Final Value\",\"Median Final Value\"]\n]\n\n\n\n\n\n\n\n\n\nStrategy\nProb(Lose Money)\n55% Return Level\n95% Return Level\nMean Final Value\nMedian Final Value\n\n\n\n\n0\nBalanced 50/50\n0.0\n5.841402\n16.618149\n7870.016257\n6366.740481\n\n\n1\nConservative 30/70\n0.0\n4.503696\n10.755470\n6024.311174\n5216.056475"
-  },
-  {
-    "objectID": "sc5_p.html#visualize-both-distributions",
-    "href": "sc5_p.html#visualize-both-distributions",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Visualize both distributions",
-    "text": "Visualize both distributions\n\n\nShow code\nplt.figure()\nplt.hist(balanced, bins=50, alpha=0.7, label=\"Balanced 50/50\")\nplt.hist(conservative, bins=50, alpha=0.7, label=\"Conservative 30/70\")\nplt.axvline(P0, linewidth=2)\nplt.title(\"30-Year Final Value Distributions (Correlated Stocks & Bonds)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.legend()\nplt.show()"
-  },
-  {
-    "objectID": "sc5_p.html#key-takeaways",
-    "href": "sc5_p.html#key-takeaways",
-    "title": "Core Concepts in Simulation (Python)",
-    "section": "Key takeaways",
-    "text": "Key takeaways\n\nSimulation gives you a distribution of outcomes, not a single forecast.\nAlways ask: “What is the probability of losing money?”\nQuantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.\nCompounding makes long-horizon outcomes skewed.\nCorrelation changes portfolio risk in ways you can’t see from single-asset simulations."
+    "text": "This is a Python and R codebook to accompany the Simulation class from Spring 2026",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Simulation</span>"
+    ]
   },
   {
     "objectID": "about.html",
     "href": "about.html",
-    "title": "About",
+    "title": "2  About",
     "section": "",
-    "text": "This document contains Python and R code covering some of the core concepts in simulation."
+    "text": "This document contains Python and R code covering some of the core concepts in simulation.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>About</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html",
+    "href": "sc5_p.html",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "",
+    "text": "3.1 What simulation is (in plain language)\nSimulation is a way to answer questions like:\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes based on varying inputs.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#what-simulation-is-in-plain-language",
+    "href": "sc5_p.html#what-simulation-is-in-plain-language",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "",
+    "text": "“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#setup-run-once",
+    "href": "sc5_p.html#setup-run-once",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "3.2 Setup (run once)",
+    "text": "3.2 Setup (run once)\n\n\nShow code\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\n\n\n\nShow code\n# Make results repeatable (same random numbers each run)\nSEED = 112358\nrng = np.random.default_rng(SEED)\n\ndef summarize_sim(final_values: np.ndarray, initial_value: float = 1000.0) -&gt; pd.DataFrame:\n    \"\"\"One-row summary: loss probability + 55% and 95% return levels.\"\"\"\n    final_values = np.asarray(final_values, dtype=float)\n    returns = final_values / initial_value - 1.0\n\n    loss_prob = float(np.mean(final_values &lt; initial_value))\n    q55 = float(np.quantile(returns, 0.55))\n    q95 = float(np.quantile(returns, 0.95))\n\n    return pd.DataFrame({\n        \"Initial Value\": [initial_value],\n        \"Mean Final Value\": [float(final_values.mean())],\n        \"Median Final Value\": [float(np.median(final_values))],\n        \"Prob(Lose Money)\": [loss_prob],\n        \"55% Return Level\": [q55],\n        \"95% Return Level\": [q95],\n    })\n\n\n\n3.2.1 What “55% and 95% level of return” means\nWhen we simulate many possible returns, we get a distribution.\n\nThe 55% level of return is the value where 55% of simulated returns are below it (a percentile).\nThe 95% level of return is the value where 95% of simulated returns are below it.\n\nWe also report:\n\nProbability of losing money = fraction of simulations where the final value is below the initial value.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#the-idea",
+    "href": "sc5_p.html#the-idea",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "4.1 The idea",
+    "text": "4.1 The idea\nWe start with an investment of $1,000.\nWe assume the one-year return is random, and we model it with a Normal distribution:\n\naverage return (mean): 8.79%\ntypical variability (standard deviation): 14.75%\n\nThen we simulate 10,000 possible one-year outcomes.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#simulate-returns-and-final-values",
+    "href": "sc5_p.html#simulate-returns-and-final-values",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "4.2 Simulate returns and final values",
+    "text": "4.2 Simulate returns and final values\n\n\nShow code\nn_sims = 10_000\nmu = 0.0879\nsigma = 0.1475\n\nP0 = 1000\nr = rng.normal(loc=mu, scale=sigma, size=n_sims)   # simulated 1-year returns\nP1 = P0 * (1 + r)                                  # simulated final values",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#summary-loss-probability-55-and-95-return-levels",
+    "href": "sc5_p.html#summary-loss-probability-55-and-95-return-levels",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "4.3 Summary: loss probability + 55% and 95% return levels",
+    "text": "4.3 Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P1, initial_value=P0)\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1088.026958\n1087.525098\n0.2738\n0.105906\n0.327105",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#visualize-the-distribution-of-final-values",
+    "href": "sc5_p.html#visualize-the-distribution-of-final-values",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "4.4 Visualize the distribution of final values",
+    "text": "4.4 Visualize the distribution of final values\n\n\nShow code\nplt.figure()\nplt.hist(P1, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"One-Year Final Value Distribution (Normal returns)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#the-idea-1",
+    "href": "sc5_p.html#the-idea-1",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "5.1 The idea",
+    "text": "5.1 The idea\nA Normal distribution is convenient, but real market returns can be skewed or have fat tails.\nHere we estimate the return distribution from historical S&P 500 data and simulate from that.\nWe’ll use:\n\nyfinance to download S&P 500 prices\na Kernel Density Estimate (KDE) to model the return distribution\nsampling from the KDE to generate new returns\n\n\nIf you can’t download data due to network limits or rate limits, you can skip this section and still run the rest.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#download-prices-and-compute-annual-returns",
+    "href": "sc5_p.html#download-prices-and-compute-annual-returns",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "5.2 Download prices and compute annual returns",
+    "text": "5.2 Download prices and compute annual returns\n\n\nShow code\ntry:\n    import yfinance as yf\n    HAVE_YFINANCE = True\nexcept Exception:\n    HAVE_YFINANCE = False\n\nHAVE_YFINANCE\n\n\nTrue\n\n\n\n\nShow code\ndef get_close_series(raw: pd.DataFrame, ticker: str) -&gt; pd.Series:\n    \"\"\"Extract a Close price series from yfinance output (handles MultiIndex columns).\"\"\"\n    if raw is None or raw.empty:\n        raise ValueError(\"No data returned. Try re-running, reducing the date range, or waiting a bit.\")\n\n    if isinstance(raw.columns, pd.MultiIndex):\n        # Usually: level 0 = field (Open/High/Low/Close), level 1 = ticker\n        if \"Close\" not in raw.columns.get_level_values(0):\n            raise KeyError(f\"'Close' not found in fields: {raw.columns.get_level_values(0).unique().tolist()}\")\n        close_df = raw[\"Close\"]\n        if isinstance(close_df, pd.DataFrame):\n            if ticker in close_df.columns:\n                return close_df[ticker].dropna()\n            # If only one column exists, take it\n            if close_df.shape[1] == 1:\n                return close_df.iloc[:, 0].dropna()\n            return close_df.iloc[:, 0].dropna()\n        return close_df.dropna()\n\n    # Flat columns\n    if \"Close\" in raw.columns:\n        return raw[\"Close\"].dropna()\n\n    raise KeyError(f\"Couldn't find 'Close' in columns: {list(raw.columns)}\")\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    ticker = \"^GSPC\"\n    raw = yf.download(ticker, start=\"1950-01-01\", progress=False, auto_adjust=True)\n    close = get_close_series(raw, ticker=ticker)\n\n    px_year_end = close.resample(\"YE\").last()\n    hist_returns = px_year_end.pct_change().dropna()\n    display(hist_returns.describe())\nelse:\n    print(\"yfinance not available in this environment. Install with: pip install yfinance\")\n\n\ncount    76.000000\nmean      0.092859\nstd       0.164955\nmin      -0.384858\n25%      -0.001840\n50%       0.120442\n75%       0.209799\nmax       0.450222\nName: ^GSPC, dtype: float64\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    plt.figure()\n    plt.hist(hist_returns, bins=30)\n    plt.title(\"Historical S&P 500 Annual Returns\")\n    plt.xlabel(\"Annual Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#fit-a-kde-and-simulate-new-returns",
+    "href": "sc5_p.html#fit-a-kde-and-simulate-new-returns",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "5.3 Fit a KDE and simulate new returns",
+    "text": "5.3 Fit a KDE and simulate new returns\n\n\nShow code\ntry:\n    from sklearn.neighbors import KernelDensity\n    HAVE_SKLEARN = True\nexcept Exception:\n    HAVE_SKLEARN = False\n\nHAVE_SKLEARN\n\n\nTrue\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    bandwidth = 0.07  # simple starting choice\n\n    kde = KernelDensity(kernel=\"gaussian\", bandwidth=bandwidth)\n    kde.fit(hist_returns.to_numpy().reshape(-1, 1))\n\n    sim_returns = kde.sample(n_sims, random_state=SEED).reshape(-1)\n\n    P0 = 1000\n    P1_kde = P0 * (1 + sim_returns)\n\n    display(summarize_sim(P1_kde, initial_value=P0))\nelse:\n    print(\"Skipping KDE simulation (need yfinance and scikit-learn).\")\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1091.791971\n1106.995704\n0.2943\n0.130517\n0.357491\n\n\n\n\n\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    plt.figure()\n    plt.hist(sim_returns, bins=50)\n    plt.title(\"Simulated Annual Returns (KDE)\")\n    plt.xlabel(\"Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()\n\n    plt.figure()\n    plt.hist(P1_kde, bins=50)\n    plt.axvline(P0, linewidth=2)\n    plt.title(\"One-Year Final Value Distribution (KDE returns)\")\n    plt.xlabel(\"Final Value\")\n    plt.ylabel(\"Frequency\")\n    plt.show()",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#the-idea-2",
+    "href": "sc5_p.html#the-idea-2",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "6.1 The idea",
+    "text": "6.1 The idea\nSmall differences in yearly returns become big differences over many years because returns compound.\nWe simulate 30 years of returns and multiply them together:\n[ P_{30} = P_0 _{t=1}^{30}(1+r_t) ]\nTo keep it simple, we’ll use the same Normal return model as in section 1.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#simulate-30-year-final-values",
+    "href": "sc5_p.html#simulate-30-year-final-values",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "6.2 Simulate 30-year final values",
+    "text": "6.2 Simulate 30-year final values\n\n\nShow code\nn_sims = 10_000\nyears = 30\n\nmu = 0.0879\nsigma = 0.1475\n\nP0 = 1000\n\nr_30 = rng.normal(loc=mu, scale=sigma, size=(n_sims, years))\nP30 = P0 * np.prod(1 + r_30, axis=1)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#summary-loss-probability-55-and-95-return-levels-1",
+    "href": "sc5_p.html#summary-loss-probability-55-and-95-return-levels-1",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "6.3 Summary: loss probability + 55% and 95% return levels",
+    "text": "6.3 Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P30, initial_value=P0)\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n12415.86793\n9428.26966\n0.0021\n9.38506\n31.239121",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#visualize-the-distribution",
+    "href": "sc5_p.html#visualize-the-distribution",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "6.4 Visualize the distribution",
+    "text": "6.4 Visualize the distribution\n\n\nShow code\nplt.figure()\nplt.hist(P30, bins=50)\nplt.axvline(P0, linewidth=2)\nplt.title(\"30-Year Final Value Distribution (Compounding)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.show()",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#the-idea-3",
+    "href": "sc5_p.html#the-idea-3",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "7.1 The idea",
+    "text": "7.1 The idea\nIn real life, stocks and bonds don’t move independently.\nWe’ll simulate:\n\n30 years of stock returns\n30 years of bond returns\na target correlation (()) between them\nfinal values for two portfolio mixes:\n\nBalanced: 50% stocks / 50% bonds\nConservative: 30% stocks / 70% bonds\n\n\nWe’ll use a standard technique called Cholesky decomposition to create correlated random numbers.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#simulate-correlated-stockbond-returns",
+    "href": "sc5_p.html#simulate-correlated-stockbond-returns",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "7.2 Simulate correlated stock/bond returns",
+    "text": "7.2 Simulate correlated stock/bond returns\n\n\nShow code\ndef simulate_correlated_paths(n_sims: int, years: int, mu1: float, sd1: float, mu2: float, sd2: float, rho: float, seed: int):\n    \"\"\"Simulate two correlated normal return series using Cholesky.\"\"\"\n    rng_local = np.random.default_rng(seed)\n\n    # Independent standard normals\n    z = rng_local.normal(size=(n_sims, years, 2))\n\n    # Cholesky of correlation matrix\n    R = np.array([[1.0, rho],\n                  [rho, 1.0]])\n    L = np.linalg.cholesky(R)\n\n    # Correlate: (n_sims, years, 2)\n    x = z @ L.T\n\n    # Scale/shift to desired means and sds\n    r1 = mu1 + sd1 * x[:, :, 0]   # \"stock-like\"\n    r2 = mu2 + sd2 * x[:, :, 1]   # \"bond-like\"\n    return r1, r2\n\ndef terminal_value(initial: float, r_stock: np.ndarray, r_bond: np.ndarray, w_stock: float, w_bond: float) -&gt; np.ndarray:\n    \"\"\"Buy-and-hold compounding for two sleeves.\"\"\"\n    stock_final = (initial * w_stock) * np.prod(1 + r_stock, axis=1)\n    bond_final  = (initial * w_bond)  * np.prod(1 + r_bond,  axis=1)\n    return stock_final + bond_final\n\n\n\n\nShow code\nn_sims = 10_000\nyears = 30\nP0 = 1000\n\n# assumptions\nstock_mu, stock_sd = 0.0879, 0.1475\nbond_mu, bond_sd   = 0.04,   0.07\nrho = -0.2\n\nr_stock, r_bond = simulate_correlated_paths(\n    n_sims=n_sims, years=years,\n    mu1=stock_mu, sd1=stock_sd,\n    mu2=bond_mu,  sd2=bond_sd,\n    rho=rho, seed=SEED\n)\n\nbalanced = terminal_value(P0, r_stock, r_bond, w_stock=0.5, w_bond=0.5)\nconservative = terminal_value(P0, r_stock, r_bond, w_stock=0.3, w_bond=0.7)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#summary-tables-with-the-required-metrics",
+    "href": "sc5_p.html#summary-tables-with-the-required-metrics",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "7.3 Summary tables (with the required metrics)",
+    "text": "7.3 Summary tables (with the required metrics)\n\n\nShow code\nsummary_bal = summarize_sim(balanced, initial_value=P0).assign(Strategy=\"Balanced 50/50\")\nsummary_cons = summarize_sim(conservative, initial_value=P0).assign(Strategy=\"Conservative 30/70\")\n\npd.concat([summary_bal, summary_cons], ignore_index=True)[\n    [\"Strategy\",\"Prob(Lose Money)\",\"55% Return Level\",\"95% Return Level\",\"Mean Final Value\",\"Median Final Value\"]\n]\n\n\n\n\n\n\n\n\n\nStrategy\nProb(Lose Money)\n55% Return Level\n95% Return Level\nMean Final Value\nMedian Final Value\n\n\n\n\n0\nBalanced 50/50\n0.0\n5.841402\n16.618149\n7870.016257\n6366.740481\n\n\n1\nConservative 30/70\n0.0\n4.503696\n10.755470\n6024.311174\n5216.056475",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#visualize-both-distributions",
+    "href": "sc5_p.html#visualize-both-distributions",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "7.4 Visualize both distributions",
+    "text": "7.4 Visualize both distributions\n\n\nShow code\nplt.figure()\nplt.hist(balanced, bins=50, alpha=0.7, label=\"Balanced 50/50\")\nplt.hist(conservative, bins=50, alpha=0.7, label=\"Conservative 30/70\")\nplt.axvline(P0, linewidth=2)\nplt.title(\"30-Year Final Value Distributions (Correlated Stocks & Bonds)\")\nplt.xlabel(\"Final Value\")\nplt.ylabel(\"Frequency\")\nplt.legend()\nplt.show()",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#key-takeaways",
+    "href": "sc5_p.html#key-takeaways",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "8.1 Key takeaways",
+    "text": "8.1 Key takeaways\n\nSimulation gives you a distribution of outcomes, not a single forecast.\nAlways ask: “What is the probability of losing money?”\nQuantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.\nCompounding makes long-horizon outcomes skewed.\nCorrelation changes portfolio risk in ways you can’t see from single-asset simulations.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc5_p.html#section",
+    "href": "sc5_p.html#section",
+    "title": "3  Core Concepts in Simulation (Python)",
+    "section": "8.2 ",
+    "text": "8.2",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html",
+    "href": "sc_r.html",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "",
+    "text": "4.1 What simulation is (in plain language)\nSimulation is a way to answer questions like:\nInstead of producing one forecast, we create many plausible scenarios (for example, 10,000) and look at the pattern of outcomes based on varying inputs.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#what-simulation-is-in-plain-language",
+    "href": "sc_r.html#what-simulation-is-in-plain-language",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "",
+    "text": "“What are possible outcomes for an investment after 1 year?”\n“How likely is it that I lose money?”\n“What does a ‘bad but plausible’ outcome look like?”\n“How does the distribution change over 30 years?”\n“What changes when two things move together (correlation)?”",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#setup-run-once",
+    "href": "sc_r.html#setup-run-once",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "4.2 Setup (run once)",
+    "text": "4.2 Setup (run once)\n\n\nShow code\n# Base R is enough for most of this file\nlibrary(stats)\nlibrary(graphics)\n\n# Make results repeatable (same random numbers each run)\nSEED &lt;- 112358\nset.seed(SEED)\n\n# A small helper that summarizes a simulation in the same way every time\nsummarize_sim &lt;- function(final_values, initial_value = 1000) {\n  final_values &lt;- as.numeric(final_values)\n  returns &lt;- final_values / initial_value - 1\n\n  loss_prob &lt;- mean(final_values &lt; initial_value)\n  q55 &lt;- as.numeric(quantile(returns, 0.55, names = FALSE))\n  q95 &lt;- as.numeric(quantile(returns, 0.95, names = FALSE))\n\n  data.frame(\n    `Initial Value` = initial_value,\n    `Mean Final Value` = mean(final_values),\n    `Median Final Value` = median(final_values),\n    `Prob(Lose Money)` = loss_prob,\n    `55% Return Level` = q55,\n    `95% Return Level` = q95,\n    check.names = FALSE\n  )\n}\n\n\n\n4.2.1 What “55% and 95% level of return” means\nWhen we simulate many possible returns, we get a distribution.\n\nThe 55% level of return is the value where 55% of simulated returns are below it (a percentile).\nThe 95% level of return is the value where 95% of simulated returns are below it.\n\nWe also report:\n\nProbability of losing money = fraction of simulations where the final value is below the initial value.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#the-idea",
+    "href": "sc_r.html#the-idea",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "5.1 The idea",
+    "text": "5.1 The idea\nWe start with an investment of $1,000.\nWe assume the one-year return is random, and we model it with a Normal distribution:\n\naverage return (mean): 8.79%\ntypical variability (standard deviation): 14.75%\n\nThen we simulate 10,000 possible one-year outcomes.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#simulate-returns-and-final-values",
+    "href": "sc_r.html#simulate-returns-and-final-values",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "5.2 Simulate returns and final values",
+    "text": "5.2 Simulate returns and final values\n\n\nShow code\nn_sims &lt;- 10000\nmu &lt;- 0.0879\nsigma &lt;- 0.1475\n\nP0 &lt;- 1000\nr &lt;- rnorm(n_sims, mean = mu, sd = sigma)\nP1 &lt;- P0 * (1 + r)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#summary-loss-probability-55-and-95-return-levels",
+    "href": "sc_r.html#summary-loss-probability-55-and-95-return-levels",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "5.3 Summary: loss probability + 55% and 95% return levels",
+    "text": "5.3 Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P1, initial_value = P0)\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1086.578           1086.721           0.2776\n  55% Return Level 95% Return Level\n1        0.1041434        0.3301027",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#visualize-the-distribution-of-final-values",
+    "href": "sc_r.html#visualize-the-distribution-of-final-values",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "5.4 Visualize the distribution of final values",
+    "text": "5.4 Visualize the distribution of final values\n\n\nShow code\nhist(P1, breaks = 50,\n     main = \"One-Year Final Value Distribution (Normal returns)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#the-idea-1",
+    "href": "sc_r.html#the-idea-1",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "6.1 The idea",
+    "text": "6.1 The idea\nA Normal distribution is convenient, but real market returns can be skewed or have fat tails.\nHere we estimate the return distribution from historical S&P 500 data and simulate from that.\nWe’ll use:\n\nquantmod to download S&P 500 prices from Yahoo Finance\nannual returns from year-end prices\nKernel Density Estimation (KDE) to model the return distribution\nsampling from the KDE to generate new returns\n\n\nIf you can’t download data due to network limits or Yahoo rate limits, you can skip this section and still run the rest.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#download-prices-and-compute-annual-returns",
+    "href": "sc_r.html#download-prices-and-compute-annual-returns",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "6.2 Download prices and compute annual returns",
+    "text": "6.2 Download prices and compute annual returns\n\n\nShow code\nhave_quantmod &lt;- requireNamespace(\"quantmod\", quietly = TRUE)\nhave_ks &lt;- requireNamespace(\"ks\", quietly = TRUE)\n\nhave_quantmod\n\n\n[1] TRUE\n\n\nShow code\nhave_ks\n\n\n[1] TRUE\n\n\n\n\nShow code\nif (!have_quantmod) {\n  message(\"Skipping data download (install quantmod with: install.packages('quantmod'))\")\n}\nif (!have_ks) {\n  message(\"Skipping KDE sampling (install ks with: install.packages('ks'))\")\n}\n\n\n\n\nShow code\nif (have_quantmod && have_ks) {\n  library(quantmod)\n  library(ks)\n\n  ticker &lt;- \"^GSPC\"\n\n  # Download daily data from Yahoo Finance (can fail if Yahoo blocks temporarily)\n  suppressWarnings(getSymbols(ticker, src = \"yahoo\", auto.assign = TRUE))\n\n  # quantmod names the object GSPC (removes ^)\n  px &lt;- Ad(GSPC)\n\n  # Year-end prices and annual returns\n  px_year_end &lt;- to.yearly(px, indexAt = \"lastof\", OHLC = FALSE)\n  hist_returns &lt;- as.numeric(ROC(px_year_end, type = \"discrete\"))[-1]  # drop first NA\n\n  print(summary(hist_returns))\n\n  hist(hist_returns, breaks = 30,\n       main = \"Historical S&P 500 Annual Returns\",\n       xlab = \"Annual Return\")\n}\n\n\n     Min.   1st Qu.    Median      Mean   3rd Qu.      Max. \n-0.384858 -0.002125  0.134057  0.100121  0.233816  0.296013",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#fit-a-kde-and-simulate-new-returns",
+    "href": "sc_r.html#fit-a-kde-and-simulate-new-returns",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "6.3 Fit a KDE and simulate new returns",
+    "text": "6.3 Fit a KDE and simulate new returns\n\n\nShow code\nif (have_quantmod && have_ks) {\n  bandwidth &lt;- 0.07  # simple starting choice\n\n  fhat &lt;- kde(x = hist_returns, h = bandwidth)\n\n  n_sims &lt;- 10000\n  sim_returns &lt;- as.numeric(rkde(fhat = fhat, n = n_sims))\n\n  P0 &lt;- 1000\n  P1_kde &lt;- P0 * (1 + sim_returns)\n\n  print(summarize_sim(P1_kde, initial_value = P0))\n\n  hist(sim_returns, breaks = 50,\n       main = \"Simulated Annual Returns (KDE)\",\n       xlab = \"Return\")\n\n  hist(P1_kde, breaks = 50,\n       main = \"One-Year Final Value Distribution (KDE returns)\",\n       xlab = \"Final Value\")\n  abline(v = P0, lwd = 2)\n}\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1099.112           1132.711           0.2419\n  55% Return Level 95% Return Level\n1        0.1526916         0.338603",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#the-idea-2",
+    "href": "sc_r.html#the-idea-2",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "7.1 The idea",
+    "text": "7.1 The idea\nSmall differences in yearly returns become big differences over many years because returns compound.\nWe simulate 30 years of returns and multiply them together:\n[ P_{30} = P_0 _{t=1}^{30}(1+r_t) ]\nTo keep it simple, we’ll use the same Normal return model as in section 1.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#simulate-30-year-final-values",
+    "href": "sc_r.html#simulate-30-year-final-values",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "7.2 Simulate 30-year final values",
+    "text": "7.2 Simulate 30-year final values\n\n\nShow code\nn_sims &lt;- 10000\nyears &lt;- 30\n\nmu &lt;- 0.0879\nsigma &lt;- 0.1475\n\nP0 &lt;- 1000\n\nr_mat &lt;- matrix(rnorm(n_sims * years, mean = mu, sd = sigma),\n                nrow = n_sims, ncol = years)\n\nP30 &lt;- P0 * apply(1 + r_mat, 1, prod)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#summary-loss-probability-55-and-95-return-levels-1",
+    "href": "sc_r.html#summary-loss-probability-55-and-95-return-levels-1",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "7.3 Summary: loss probability + 55% and 95% return levels",
+    "text": "7.3 Summary: loss probability + 55% and 95% return levels\n\n\nShow code\nsummarize_sim(P30, initial_value = P0)\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         12716.08           9616.372            0.002\n  55% Return Level 95% Return Level\n1         9.548549         32.08768",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#visualize-the-distribution",
+    "href": "sc_r.html#visualize-the-distribution",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "7.4 Visualize the distribution",
+    "text": "7.4 Visualize the distribution\n\n\nShow code\nhist(P30, breaks = 50,\n     main = \"30-Year Final Value Distribution (Compounding)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#the-idea-3",
+    "href": "sc_r.html#the-idea-3",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "8.1 The idea",
+    "text": "8.1 The idea\nIn real life, stocks and bonds don’t move independently.\nWe’ll simulate:\n\n30 years of stock returns\n30 years of bond returns\na target correlation (()) between them\nfinal values for two portfolio mixes:\n\nBalanced: 50% stocks / 50% bonds\nConservative: 30% stocks / 70% bonds\n\n\nWe’ll use a standard technique called Cholesky decomposition to create correlated random numbers.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#simulate-correlated-stockbond-returns",
+    "href": "sc_r.html#simulate-correlated-stockbond-returns",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "8.2 Simulate correlated stock/bond returns",
+    "text": "8.2 Simulate correlated stock/bond returns\n\n\nShow code\nsimulate_correlated_paths &lt;- function(n_sims, years, mu1, sd1, mu2, sd2, rho) {\n  # Independent standard normals: array (n_sims, years, 2)\n  z &lt;- array(rnorm(n_sims * years * 2), dim = c(n_sims, years, 2))\n\n  # Cholesky of correlation matrix\n  R &lt;- matrix(c(1, rho, rho, 1), nrow = 2, byrow = TRUE)\n  L &lt;- chol(R)\n\n  # Apply correlation year-by-year\n  x &lt;- z\n  for (i in 1:n_sims) {\n    for (t in 1:years) {\n      x[i, t, ] &lt;- as.numeric(z[i, t, ] %*% L)\n    }\n  }\n\n  # Scale/shift to desired means and sds\n  r1 &lt;- mu1 + sd1 * x[, , 1]  # \"stock-like\"\n  r2 &lt;- mu2 + sd2 * x[, , 2]  # \"bond-like\"\n  list(r_stock = r1, r_bond = r2)\n}\n\nterminal_value &lt;- function(initial, r_stock, r_bond, w_stock, w_bond) {\n  stock_final &lt;- (initial * w_stock) * apply(1 + r_stock, 1, prod)\n  bond_final  &lt;- (initial * w_bond)  * apply(1 + r_bond,  1, prod)\n  stock_final + bond_final\n}\n\n\n\n\nShow code\nn_sims &lt;- 10000\nyears &lt;- 30\nP0 &lt;- 1000\n\n# Simple teaching assumptions\nstock_mu &lt;- 0.0879\nstock_sd &lt;- 0.1475\nbond_mu  &lt;- 0.04\nbond_sd  &lt;- 0.07\nrho &lt;- -0.2\n\npaths &lt;- simulate_correlated_paths(n_sims, years, stock_mu, stock_sd, bond_mu, bond_sd, rho)\nr_stock &lt;- paths$r_stock\nr_bond  &lt;- paths$r_bond\n\nbalanced &lt;- terminal_value(P0, r_stock, r_bond, w_stock = 0.5, w_bond = 0.5)\nconservative &lt;- terminal_value(P0, r_stock, r_bond, w_stock = 0.3, w_bond = 0.7)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#summary-tables-with-the-required-metrics",
+    "href": "sc_r.html#summary-tables-with-the-required-metrics",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "8.3 Summary tables (with the required metrics)",
+    "text": "8.3 Summary tables (with the required metrics)\n\n\nShow code\nsummary_bal &lt;- summarize_sim(balanced, initial_value = P0)\nsummary_cons &lt;- summarize_sim(conservative, initial_value = P0)\n\nout &lt;- rbind(\n  cbind(Strategy = \"Balanced 50/50\", summary_bal),\n  cbind(Strategy = \"Conservative 30/70\", summary_cons)\n)\n\nout[, c(\"Strategy\",\"Prob(Lose Money)\",\"55% Return Level\",\"95% Return Level\",\"Mean Final Value\",\"Median Final Value\")]\n\n\n            Strategy Prob(Lose Money) 55% Return Level 95% Return Level\n1     Balanced 50/50                0         5.836782         16.62448\n2 Conservative 30/70                0         4.498479         10.75859\n  Mean Final Value Median Final Value\n1          7809.74           6372.450\n2          5983.44           5204.233",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#visualize-the-distributions",
+    "href": "sc_r.html#visualize-the-distributions",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "8.4 Visualize the distributions",
+    "text": "8.4 Visualize the distributions\n\n\nShow code\nhist(balanced, breaks = 50,\n     main = \"30-Year Final Value Distribution (Balanced 50/50)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)\n\n\n\n\n\n\n\n\n\nShow code\nhist(conservative, breaks = 50,\n     main = \"30-Year Final Value Distribution (Conservative 30/70)\",\n     xlab = \"Final Value\")\nabline(v = P0, lwd = 2)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "sc_r.html#key-takeaways",
+    "href": "sc_r.html#key-takeaways",
+    "title": "4  Core Concepts in Simulation (R)",
+    "section": "9.1 Key takeaways",
+    "text": "9.1 Key takeaways\n\nSimulation gives you a distribution of outcomes, not a single forecast.\nAlways ask: “What is the probability of losing money?”\nQuantiles (like the 55% and 95% return levels) are simple ways to describe “typical” and “high-end” outcomes.\nCompounding makes long-horizon outcomes skewed.\nCorrelation changes portfolio risk in ways you can’t see from single-asset simulations.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html",
+    "href": "st6_p.html",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "",
+    "text": "5.1 Why simulation for these purposes?\nSimulation is a “controlled sandbox” for learning and validation:\nWe will walk through three simulations:",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#why-simulation-for-these-purposes",
+    "href": "st6_p.html#why-simulation-for-these-purposes",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "",
+    "text": "Theory understanding: create data from a known process and see what statistical theory predicts.\nModel validation: test whether your modeling workflow can discover real signal and how often it finds “signal” when there is none.\n\n\n\nCentral Limit Theorem (CLT): why averages tend to look normal.\nOmitted Variable Bias (OVB): what goes wrong when you leave out an important predictor.\nTarget shuffling (permutation tests): a practical way to detect “too-good-to-be-true” modeling results.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#setup",
+    "href": "st6_p.html#setup",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.2 Setup",
+    "text": "5.2 Setup\n\n\nCode\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\nimport statsmodels.api as sm\nfrom itertools import permutations\n\nrng = np.random.default_rng(1234)  # reproducible randomness\n\n\n\n5.2.1 Helper functions\n\n\nCode\ndef standardize(x: np.ndarray) -&gt; np.ndarray:\n    \"\"\"Standardize to mean 0, sd 1.\"\"\"\n    x = np.asarray(x)\n    return (x - x.mean()) / x.std(ddof=0)\n\ndef corr_cholesky(rho: float) -&gt; np.ndarray:\n    \"\"\"\n    Build a 2x2 correlation matrix with correlation rho and return its Cholesky factor L\n    such that L @ L.T = R.\n    \"\"\"\n    R = np.array([[1.0, rho],\n                  [rho, 1.0]])\n    L = np.linalg.cholesky(R)\n    return L\n\ndef fit_ols(y: np.ndarray, X: np.ndarray):\n    \"\"\"\n    Fit OLS with an intercept.\n    Returns fitted model.\n    \"\"\"\n    X = sm.add_constant(X, has_constant=\"add\")\n    model = sm.OLS(y, X).fit()\n    return model",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#central-limit-theorem-clt-via-simulation",
+    "href": "st6_p.html#central-limit-theorem-clt-via-simulation",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.3 1) Central Limit Theorem (CLT) via simulation",
+    "text": "5.3 1) Central Limit Theorem (CLT) via simulation\n\n5.3.1 The idea\nThe CLT says that when you take samples of sufficient size over and over, the average tends to look approximately normal as (n) grows even if the original data are not normal.\nWe’ll simulate repeated samples from different distributions and look at the distribution of the sample mean.\n\n\n5.3.2 Simulation plan\n\nChoose a sample size (n)\nRepeat this many times:\n\ndraw (n) random values\ncompute the mean\n\nPlot the distribution of those means\n\n\n\nCode\n# Controls\nn = 10                 # sample size per simulation run\nn_sims = 10_000        # number of repeated samples\n\n# Generate matrices: each row = one sample of size n\nX_normal = rng.normal(loc=2, scale=5, size=(n_sims, n))\nX_uniform = rng.uniform(low=5, high=105, size=(n_sims, n))\nX_expon   = rng.exponential(scale=1.0, size=(n_sims, n)) + 3  # shift right by 3\n\n# Sample means across each row\nm_normal = X_normal.mean(axis=1)\nm_uniform = X_uniform.mean(axis=1)\nm_expon = X_expon.mean(axis=1)\n\n# Quick sanity check: estimated means\nm_normal.mean(), m_uniform.mean(), m_expon.mean()\n\n\n(np.float64(1.9996605229903321),\n np.float64(55.11439817021929),\n np.float64(3.997110738107425))\n\n\n\n\n5.3.3 Histograms of sample means\n\n\nCode\nfig, axes = plt.subplots(1, 3, figsize=(14, 4), constrained_layout=True)\n\naxes[0].hist(m_normal, bins=50)\naxes[0].set_title(\"Means from Normal data\")\naxes[0].set_xlabel(\"Sample mean\")\n\naxes[1].hist(m_uniform, bins=50)\naxes[1].set_title(\"Means from Uniform data\")\naxes[1].set_xlabel(\"Sample mean\")\n\naxes[2].hist(m_expon, bins=50)\naxes[2].set_title(\"Means from Exponential data\")\naxes[2].set_xlabel(\"Sample mean\")\n\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.3.4 What to notice\n\nThe Normal case should look normal quickly (because it already is).\nThe Uniform case should also look fairly bell-shaped even at (n=10).\nThe Exponential case is strongly skewed at the individual level, but the means become much more symmetric.\n\n\n\n5.3.5 Try increasing (n)\nThe CLT is about “as (n) grows.” Let’s re-run for several sample sizes and compare.\n\n\nCode\ndef simulate_means(dist: str, n: int, n_sims: int, rng: np.random.Generator) -&gt; np.ndarray:\n    if dist == \"normal\":\n        X = rng.normal(loc=2, scale=5, size=(n_sims, n))\n    elif dist == \"uniform\":\n        X = rng.uniform(low=5, high=105, size=(n_sims, n))\n    elif dist == \"exponential\":\n        X = rng.exponential(scale=1.0, size=(n_sims, n)) + 3\n    else:\n        raise ValueError(\"dist must be 'normal', 'uniform', or 'exponential'\")\n    return X.mean(axis=1)\n\nns = [2, 5, 10, 30]\ndist = \"exponential\"\n\nfig, axes = plt.subplots(2, 2, figsize=(12, 8), constrained_layout=True)\naxes = axes.ravel()\n\nfor i, n_i in enumerate(ns):\n    m = simulate_means(dist, n_i, n_sims, rng)\n    axes[i].hist(m, bins=50)\n    axes[i].set_title(f\"{dist.title()} data: sample means (n={n_i})\")\n    axes[i].set_xlabel(\"Sample mean\")\n\nplt.show()\n\n\n\n\n\n\n\n\n\nInterpretation: even with skewed data (like exponential), the mean becomes more normal-looking as (n) grows.\nOne More: An even more extreme example of a Bimodal distribution\n\n\nCode\n# ---------------------------------------------------------\n# CLT Example: Bimodal Population\n# Population = 50% Normal(2,0.8) + 50% Normal(8,0.8)\n# Mean ≈ 5, SD ≈ 3.16\n# ---------------------------------------------------------\n\nimport numpy as np\nimport matplotlib.pyplot as plt\n\nrng = np.random.default_rng(123)\n\n# --- Function to generate bimodal population ---\ndef bimodal_population(size):\n    \n    mix = rng.uniform(0,1,size)\n    \n    pop = np.where(\n        mix &lt; 0.5,\n        rng.normal(2,0.8,size),\n        rng.normal(8,0.8,size)\n    )\n    \n    return pop\n\n\n# --- Show the population distribution ---\npopulation = bimodal_population(100000)\n\nplt.figure(figsize=(8,4))\nplt.hist(population, bins=60)\nplt.title(\"Bimodal Population: 50% N(2,0.8) + 50% N(8,0.8)\")\nplt.xlabel(\"Value\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\nprint(\"Population mean:\", np.mean(population))\nprint(\"Population sd:\", np.std(population))\n\n# ---------------------------------------------------------\n# Function to simulate sampling distribution of the mean\n# ---------------------------------------------------------\n\ndef simulate_sample_means(sample_size, sims=10000):\n\n    means = np.zeros(sims)\n    \n    for i in range(sims):\n        \n        sample = bimodal_population(sample_size)\n        means[i] = np.mean(sample)\n        \n    return means\n\n\nmeans_5 = simulate_sample_means(5)\nmeans_30 = simulate_sample_means(30)\nmeans_100 = simulate_sample_means(100)\n\nfig, axes = plt.subplots(3,1, figsize=(8,10))\n\naxes[0].hist(means_5, bins=50)\naxes[0].set_title(\"Sampling Distribution of Mean (n=5)\")\n\naxes[1].hist(means_30, bins=50)\naxes[1].set_title(\"Sampling Distribution of Mean (n=30)\")\n\naxes[2].hist(means_100, bins=50)\naxes[2].set_title(\"Sampling Distribution of Mean (n=100)\")\n\nplt.tight_layout()\nplt.show()\n\n\n\n\n\n\n\n\n\nPopulation mean: 5.005093351918565\nPopulation sd: 3.1092479848189516",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#omitted-variable-bias-ovb-via-simulation",
+    "href": "st6_p.html#omitted-variable-bias-ovb-via-simulation",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.4 2) Omitted Variable Bias (OVB) via simulation",
+    "text": "5.4 2) Omitted Variable Bias (OVB) via simulation\n\n5.4.1 The idea\nSuppose the true data generating process (DGP) is:\n[ Y = _0 + _1 X_1 + _2 X_2 + ]\nIf you fit the wrong model:\n[ Y _0 + _1 X_1 + ]\nthen the estimated \\(\\hat{\\beta}_1\\) can be biased if:\n\n(X_2) is truly important ((_2 )), and\n\n(X_2) is correlated with (X_1)\n\n\n\n5.4.2 Simulation plan\nWe will compare three situations across many simulated datasets:\n\nCorrect model: regress (Y) on (X_1) and (X_2)\nOmitted variable, correlated: regress (Y) on (X_1) only, when (X_1) and (X_2) are correlated\nOmitted variable, uncorrelated: regress (Y) on (X_1) only, when the omitted (X_2) is not correlated with (X_1)\n\nWe’ll examine: - distribution of \\(\\hat{\\beta}_1\\) - distribution of the p-value for (X_1) - how often the model says “(X_1) is NOT significant” (p &gt; 0.05)\n\n\nCode\n# Controls\nn = 50\nn_sims = 10_000\n\nbeta0 = -13\nbeta1 = 1.21\nbeta2 = 3.45\nrho = 0.6\nnoise_sd = 1.5\n\nL = corr_cholesky(rho)  # L @ L.T = correlation matrix\n\n\n\n\n5.4.3 Generate correlated predictors (X_1, X_2)\nA common method: - draw independent standard normals (Z_1, Z_2) - transform them using a Cholesky factor so they become correlated\n\n\nCode\n# Draw independent normals, shape = (n_sims, n, 2)\nZ = rng.normal(size=(n_sims, n, 2))\n\n# Apply correlation: correlated = Z @ L.T  -&gt; gives correlation structure L L.T\nX_corr = Z @ L.T\n\nX1 = X_corr[:, :, 0]\nX2_corr = X_corr[:, :, 1]\n\n# Uncorrelated \"X2\"\nX2_uncorr = rng.normal(size=(n_sims, n))\n\n# Outcomes\neps = rng.normal(loc=0, scale=noise_sd, size=(n_sims, n))\n\nY_corr = beta0 + beta1 * X1 + beta2 * X2_corr + eps\nY_unc  = beta0 + beta1 * X1 + beta2 * X2_uncorr + eps\n\nX1.shape, Y_corr.shape\n\n\n((10000, 50), (10000, 50))\n\n\n\n\n5.4.4 Fit models across simulations\nWe’ll loop for clarity.\n\n\nCode\nb1_correct = np.empty(n_sims)\nb1_omit_corr = np.empty(n_sims)\nb1_omit_unc = np.empty(n_sims)\n\np1_correct = np.empty(n_sims)\np1_omit_corr = np.empty(n_sims)\np1_omit_unc = np.empty(n_sims)\n\nfor s in range(n_sims):\n    # Correct model: Y_corr ~ X1 + X2_corr\n    m_correct = fit_ols(Y_corr[s], np.column_stack([X1[s], X2_corr[s]]))\n    b1_correct[s] = m_correct.params[1]      # coefficient on X1\n    p1_correct[s] = m_correct.pvalues[1]\n\n    # Omitted X2 when correlated: Y_corr ~ X1\n    m_omit_corr = fit_ols(Y_corr[s], X1[s])\n    b1_omit_corr[s] = m_omit_corr.params[1]\n    p1_omit_corr[s] = m_omit_corr.pvalues[1]\n\n    # Omitted X2 when uncorrelated: Y_unc ~ X1\n    m_omit_unc = fit_ols(Y_unc[s], X1[s])\n    b1_omit_unc[s] = m_omit_unc.params[1]\n    p1_omit_unc[s] = m_omit_unc.pvalues[1]\n\nb1_correct.mean(), b1_omit_corr.mean(), b1_omit_unc.mean()\n\n\n(np.float64(1.2072413410868528),\n np.float64(3.2765023468494006),\n np.float64(1.2061920214462356))\n\n\n\n\n5.4.5 Coefficient distributions (focus on \\(\\hat{\\beta}_1\\))\n\n\nCode\nfig, axes = plt.subplots(3, 1, figsize=(10, 10), constrained_layout=True)\n\naxes[0].hist(b1_correct, bins=60)\naxes[0].axvline(beta1, linewidth=2)\naxes[0].set_title(\"Correct model: distribution of b1 (X1)\")\naxes[0].set_xlabel(\"Estimated b1\")\n\naxes[1].hist(b1_omit_corr, bins=60)\naxes[1].axvline(beta1, linewidth=2)\naxes[1].set_title(\"Omitted X2 (correlated): distribution of b1 (X1)\")\naxes[1].set_xlabel(\"Estimated b1\")\n\naxes[2].hist(b1_omit_unc, bins=60)\naxes[2].axvline(beta1, linewidth=2)\naxes[2].set_title(\"Omitted X2 (uncorrelated): distribution of b1 (X1)\")\naxes[2].set_xlabel(\"Estimated b1\")\n\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.4.6 P-value distributions for (X_1)\nIn the correlated-omitted-variable case, p-values for (X_1) can become extremely small (often effectively 0 at floating-point precision).\nThat can make a standard histogram look “empty” if everything piles up at the left edge.\nSo we’ll do two views:\n\nA zoomed histogram that automatically picks a sensible x-axis maximum.\nA histogram of \\((-\\log_{10}(p))\\), which spreads out tiny p-values.\n\n\n\nCode\ndef hist_pvals_zoom(ax, pvals, title, ref=0.05):\n    import numpy as np\n    p = np.asarray(pvals)\n    p = p[np.isfinite(p)]\n    if p.size == 0:\n        ax.text(0.5, 0.5, \"No finite p-values to plot\", ha=\"center\", va=\"center\")\n        ax.set_title(title)\n        return\n\n    # Pick an upper bound based on the 99th percentile (keeps the plot readable).\n    upper = float(np.quantile(p, 0.99))\n    upper = max(upper, 1e-8)   # avoid degenerate range\n    upper = min(upper, 1.0)    # p-values never exceed 1\n\n    ax.hist(p, bins=60, range=(0.0, upper))\n    if upper &gt;= ref:\n        ax.axvline(ref, linewidth=2)\n    ax.set_xlim(0.0, upper)\n    ax.set_title(title)\n    ax.set_xlabel(\"p-value (zoomed)\")\n\nfig, axes = plt.subplots(3, 1, figsize=(10, 10), constrained_layout=True)\n\nhist_pvals_zoom(axes[0], p1_correct, \"Correct model: p-values for X1\")\nhist_pvals_zoom(axes[1], p1_omit_corr, \"Omitted X2 (correlated): p-values for X1\")\nhist_pvals_zoom(axes[2], p1_omit_unc, \"Omitted X2 (uncorrelated): p-values for X1\")\n\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\nCode\ndef hist_neglog10_p(ax, pvals, title, ref=0.05):\n    import numpy as np\n    p = np.asarray(pvals)\n    p = p[np.isfinite(p)]\n    if p.size == 0:\n        ax.text(0.5, 0.5, \"No finite p-values to plot\", ha=\"center\", va=\"center\")\n        ax.set_title(title)\n        return\n\n    # Clip to avoid log(0)\n    p_clip = np.clip(p, 1e-300, 1.0)\n    z = -np.log10(p_clip)\n\n    ax.hist(z, bins=60)\n    ax.axvline(-np.log10(ref), linewidth=2)\n    ax.set_title(title)\n    ax.set_xlabel(r\"$-\\log_{10}(p)$  (bigger = stronger evidence)\")\n\nfig, axes = plt.subplots(3, 1, figsize=(10, 10), constrained_layout=True)\n\nhist_neglog10_p(axes[0], p1_correct, \"Correct model: -log10(p) for X1\")\nhist_neglog10_p(axes[1], p1_omit_corr, \"Omitted X2 (correlated): -log10(p) for X1\")\nhist_neglog10_p(axes[2], p1_omit_unc, \"Omitted X2 (uncorrelated): -log10(p) for X1\")\n\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.4.7 “How often is (X_1) not significant?”\n\n\nCode\nnot_sig_correct = (p1_correct &gt; 0.05).mean() * 100\nnot_sig_omit_corr = (p1_omit_corr &gt; 0.05).mean() * 100\nnot_sig_omit_unc = (p1_omit_unc &gt; 0.05).mean() * 100\n\npd.DataFrame({\n    \"Model\": [\n        \"Correct: Y ~ X1 + X2\",\n        \"Omitted X2, correlated: Y ~ X1\",\n        \"Omitted X2, uncorrelated: Y ~ X1\"\n    ],\n    \"% of sims with p(X1) &gt; 0.05\": [not_sig_correct, not_sig_omit_corr, not_sig_omit_unc]\n})\n\n\n\n\n\n\n\n\n\nModel\n% of sims with p(X1) &gt; 0.05\n\n\n\n\n0\nCorrect: Y ~ X1 + X2\n1.39\n\n\n1\nOmitted X2, correlated: Y ~ X1\n0.00\n\n\n2\nOmitted X2, uncorrelated: Y ~ X1\n41.36",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#target-shuffling-permutation-tests-for-model-validation",
+    "href": "st6_p.html#target-shuffling-permutation-tests-for-model-validation",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.5 3) Target shuffling (permutation tests) for model validation",
+    "text": "5.5 3) Target shuffling (permutation tests) for model validation\n\n5.5.1 The idea\nTarget shuffling is a simple sanity check:\n\nFit your model to the real target (Y) and record a metric (e.g., adjusted (R^2)).\nShuffle the target values (break the relationship between features and target).\nFit the same model many times on shuffled targets.\nCompare the real metric to the shuffled distribution.\n\nIf the real metric is not clearly better than the shuffled distribution, your modeling results might not be trustworthy.\n\n\n\n5.5.2 3A) Fake data example (continuous target)\nWe create a dataset where only two predictors really matter: (X_2) and (X_8).\n\n\nCode\nn = 10000\np = 8\n\nX = rng.normal(size=(n, p))\nerr = rng.normal(loc=0, scale=8, size=n)\n\n# True data generating process\nY = 5 + 2 * X[:, 1] - 3 * X[:, 7] + err  # X2 is column 1, X8 is column 7\n\n# Fit the model on true Y\nm_true = fit_ols(Y, X)\ntrue_adj_r2 = m_true.rsquared_adj\ntrue_adj_r2\n\n# --- Fit the \"real\" model (only the predictors that actually generate Y) ---\n# True DGP: Y = 5 + 2*X2 - 3*X8 + err  -&gt; X2 is column 1, X8 is column 7\n\nm_real = fit_ols(Y, X[:, [1, 7]])   # only X2 and X8\nreal_adj_r2 = m_real.rsquared_adj\n\n# --- Compare to the model that uses all predictors ---\nm_all = fit_ols(Y, X)\nall_adj_r2 = m_all.rsquared_adj\n\nprint(f\"Adjusted R^2 (REAL model: X2 + X8): {real_adj_r2:.4f}\")\nprint(f\"Adjusted R^2 (ALL predictors: X1..X8): {all_adj_r2:.4f}\")\n\n\nAdjusted R^2 (REAL model: X2 + X8): 0.1642\nAdjusted R^2 (ALL predictors: X1..X8): 0.1643\n\n\nNow shuffle (Y) many times and refit the same model each time.\n\n\nCode\nn_perm = 1000\nadj_r2_perm = np.empty(n_perm)\n\nfor i in range(n_perm):\n    Y_shuff = rng.permutation(Y)\n    m_perm = fit_ols(Y_shuff, X)\n    adj_r2_perm[i] = m_perm.rsquared_adj\n\nadj_r2_perm.mean(), true_adj_r2\n\n\n(np.float64(-2.3814437031700386e-05), np.float64(0.16425856072040534))\n\n\nPlot the permutation distribution and mark the true result.\n\n\nCode\nplt.figure(figsize=(10, 4))\nplt.hist(adj_r2_perm, bins=50)\nplt.axvline(true_adj_r2, linewidth=3)\nplt.title(\"Target Shuffling: Adjusted R² under 'no relationship' vs. True model\")\nplt.xlabel(\"Adjusted R²\")\nplt.show()\n\n\n\n\n\n\n\n\n\nA useful p-value-like summary:\n\n\nCode\np_like = (adj_r2_perm &gt;= true_adj_r2).mean()\np_like\n\n\nnp.float64(0.0)\n\n\nThat value answers:\n&gt; “If there were no true relationship, how often would we see an adjusted (R^2) at least this large just by chance?”\n\n\n\n5.5.3 3B) How many “significant variables” appear by chance?\nEven with shuffled targets, some coefficients may look significant at the 0.05 level just by random luck.\nLet’s count, for each shuffled model, how many predictors show p &lt; 0.05.\n\n\nCode\nsig_counts = np.empty(n_perm, dtype=int)\n\nfor i in range(n_perm):\n    Y_shuff = rng.permutation(Y)\n    m_perm = fit_ols(Y_shuff, X)\n    # pvalues includes intercept at index 0; predictors are 1..p\n    sig_counts[i] = (m_perm.pvalues[1:] &lt; 0.05).sum()\n\nsig_counts[:10], sig_counts.mean()\n\n\n(array([0, 0, 0, 0, 0, 0, 0, 1, 3, 0]), np.float64(0.385))\n\n\nHistogram of “number of significant predictors” in shuffled data:\n\n\nCode\nplt.figure(figsize=(10, 4))\nplt.hist(sig_counts, bins=range(0, p + 2), align=\"left\", rwidth=0.9)\nplt.title(\"Target Shuffling: # of 'significant' predictors (p&lt;0.05) by chance\")\nplt.xlabel(\"Count of significant predictors\")\nplt.ylabel(\"Frequency\")\nplt.show()\n\n\n\n\n\n\n\n\n\nCompare to the true model’s number of significant predictors:\n\n\nCode\ntrue_sig_count = (m_true.pvalues[1:] &lt; 0.05).sum()\ntrue_sig_count\n\n\nnp.int64(2)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#summary-what-you-should-take-away",
+    "href": "st6_p.html#summary-what-you-should-take-away",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.6 Summary: what you should take away",
+    "text": "5.6 Summary: what you should take away\n\n5.6.1 CLT\n\nEven when data are not normal, averages tend to become normal-looking as (n) grows.\nSimulation is a fast way to “see” CLT, not just read it.\n\n\n\n5.6.2 Omitted Variable Bias\n\nIf you omit an important variable that is correlated with an included predictor, your coefficient estimates can become biased.\nSimulation makes it obvious because we know the truth (the DGP).\n\n\n\n5.6.3 Target shuffling\n\nA powerful sanity check: “If I break the relationship between X and y, do I still get great results?”\nHelps detect overfitting, leakage, and chance patterns—especially in small or noisy datasets.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#simulation-fundamentals-distributions-and-relationships",
+    "href": "st6_p.html#simulation-fundamentals-distributions-and-relationships",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.7 Simulation fundamentals: distributions and relationships",
+    "text": "5.7 Simulation fundamentals: distributions and relationships\nWhen you build a simulation, two questions matter more than anything else:\n\nWhat is the distribution of each variable?\n(shape, range, skew, discrete vs continuous, heavy tails, etc.)\nWhat relationships should exist between variables?\n(correlation, causal links, time dependence, constraints like “must sum to 100%,” etc.)\n\nIf either part is unrealistic, your simulation can look “scientific” but teach the wrong lesson.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#a-menu-of-common-distributions-and-when-to-use-them",
+    "href": "st6_p.html#a-menu-of-common-distributions-and-when-to-use-them",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.8 A menu of common distributions (and when to use them)",
+    "text": "5.8 A menu of common distributions (and when to use them)\nBelow are starter examples. In practice, you choose parameters using: - historical data, - domain knowledge, - or expert judgement (e.g., best-case / expected / worst-case).\n\n\nCode\n# We'll keep using our rng from above\n# rng = np.random.default_rng(1234)\n\n\n\n5.8.1 Normal (Gaussian)\nUse when the variable is the sum of many small effects, roughly symmetric, and unbounded.\nExamples: measurement error, small day-to-day fluctuations.\n\n\nCode\nx = rng.normal(loc=0, scale=1, size=10_000)\nplt.hist(x, bins=60)\nplt.title(\"Normal(0, 1)\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.8.2 Uniform\nUse when any value in a range is roughly equally likely.\nExamples: random arrival time within a small window, random selection from a range.\n\n\nCode\nx = rng.uniform(low=0, high=1, size=10_000)\nplt.hist(x, bins=60)\nplt.title(\"Uniform(0, 1)\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.8.3 Exponential\nUse for waiting times where the “memoryless” assumption is reasonable (a strong assumption!).\nExamples: time between events in a Poisson process, simple service times.\n\n\nCode\nx = rng.exponential(scale=2.0, size=10_000)  # mean = 2.0\nplt.hist(x, bins=60)\nplt.title(\"Exponential(scale=2.0)\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.8.4 Binomial / Bernoulli\nUse for counts of successes in a fixed number of trials (binomial).\nBernoulli is just binomial with n=1.\nExamples: conversion (0/1), number of defaults in a small portfolio, number of clicks out of impressions.\n\n\nCode\n# Bernoulli(p)\nx = rng.binomial(n=1, p=0.15, size=10_000)\n\n# Binomial(n, p)\ny = rng.binomial(n=20, p=0.15, size=10_000)\n\npd.Series(x).value_counts().sort_index(), y.mean()\n\n\n(0    8518\n 1    1482\n Name: count, dtype: int64,\n np.float64(2.9888))\n\n\n\n\n5.8.5 Poisson\nUse for event counts in a fixed interval when events happen independently at a constant average rate.\nExamples: calls per hour, claims per day (roughly), arrivals per minute.\n\n\nCode\nx = rng.poisson(lam=3.0, size=10_000)  # average count ~ 3\nplt.hist(x, bins=range(0, 15), align=\"left\", rwidth=0.9)\nplt.title(\"Poisson(lam=3.0)\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.8.6 Lognormal\nUse when values are positive and come from multiplicative effects; produces right-skew.\nExamples: incomes, some types of sales, time-to-complete tasks, prices with multiplicative shocks.\n\n\nCode\nx = rng.lognormal(mean=0.0, sigma=0.6, size=10_000)\nplt.hist(x, bins=60)\nplt.title(\"Lognormal(mean=0, sigma=0.6)\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.8.7 Triangular (expert low / most-likely / high)\nUse when you have expert judgement with: - a plausible low (minimum), - a most likely (mode), - a plausible high (maximum),\nbut limited historical data. This is common in project planning and risk analysis.\n\n\nCode\nleft, mode, right = 10, 18, 40\nx = rng.triangular(left=left, mode=mode, right=right, size=10_000)\nplt.hist(x, bins=60)\nplt.title(f\"Triangular(left={left}, mode={mode}, right={right})\")\nplt.show()\n\n\n\n\n\n\n\n\n\n\n\n5.8.8 Beta (bounded 0–1)\nUse for rates/proportions constrained to [0, 1].\nExamples: churn rate, defect rate, probability of default (as a simulated latent rate).\n\n\nCode\nx = rng.beta(a=2.0, b=8.0, size=10_000)\nplt.hist(x, bins=60)\nplt.title(\"Beta(a=2, b=8)\")\nplt.show()",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st6_p.html#adding-correlation-between-multiple-variables",
+    "href": "st6_p.html#adding-correlation-between-multiple-variables",
+    "title": "5  Simulation for Theory Understanding & Model Validation (Python)",
+    "section": "5.9 Adding correlation between multiple variables",
+    "text": "5.9 Adding correlation between multiple variables\n\n5.9.1 Big picture\nIf you have multiple variables (X_1, X_2, , X_k), “relationships” often start with a correlation matrix:\n\nCorr((X_i, X_i) = 1) on the diagonal\n\nCorr((X_i, X_j)) off-diagonal\n\nFor k variables, you need a k×k correlation matrix, not just a single correlation value.\n\n\n5.9.2 Correlation vs covariance\n\nCorrelation matrix is unitless (numbers between -1 and 1).\nIt describes strength of relationship regardless of units.\nCovariance matrix includes units (dollars, %, etc.).\nIt describes how variables move together in their original scales.\n\nKey rule:\nIf you start with a correlation matrix, you must also decide the standard deviation of each variable to build a covariance matrix.\n[ = D ; R ; D ]\nwhere: - (R) is the correlation matrix - (D) is a diagonal matrix of standard deviations (sd(_1), sd(_2), …)\n\n\n5.9.3 Simulating correlated multivariate normal data\nThis is the most common “starter” approach.\n\n\nCode\ndef cov_from_corr(R: np.ndarray, sds: np.ndarray) -&gt; np.ndarray:\n    \"\"\"Convert correlation matrix R and vector of standard deviations into covariance matrix.\"\"\"\n    R = np.asarray(R, dtype=float)\n    sds = np.asarray(sds, dtype=float)\n    D = np.diag(sds)\n    return D @ R @ D\n\ndef simulate_mvnormal(mu: np.ndarray, cov: np.ndarray, n: int, rng: np.random.Generator) -&gt; np.ndarray:\n    \"\"\"Simulate n samples from multivariate normal with mean mu and covariance cov.\"\"\"\n    mu = np.asarray(mu, dtype=float)\n    cov = np.asarray(cov, dtype=float)\n    L = np.linalg.cholesky(cov)  # cov = L L.T\n    Z = rng.normal(size=(n, mu.size))\n    return mu + Z @ L.T\n\n\n\n5.9.3.1 Example with 3 variables and multiple correlations\n\n\nCode\n# Correlation matrix for 3 variables\nR = np.array([\n    [1.0, 0.6, 0.2],\n    [0.6, 1.0, 0.4],\n    [0.2, 0.4, 1.0]\n])\n\nmu = np.array([10.0, 50.0, 0.0])      # means in original units\nsds = np.array([2.0, 10.0, 1.5])      # standard deviations in original units\n\ncov = cov_from_corr(R, sds)\nX = simulate_mvnormal(mu, cov, n=10_000, rng=rng)\n\ndf = pd.DataFrame(X, columns=[\"X1\", \"X2\", \"X3\"])\ndf.corr()\n\n\n\n\n\n\n\n\n\nX1\nX2\nX3\n\n\n\n\nX1\n1.000000\n0.592793\n0.201023\n\n\nX2\n0.592793\n1.000000\n0.398178\n\n\nX3\n0.201023\n0.398178\n1.000000\n\n\n\n\n\n\n\nThat correlation table should be close to the target correlations in R.\n\n\n\n5.9.4 If you already have a covariance matrix\nIf you already have () (covariance), you can Cholesky it directly:\n\n\nCode\ncov = np.array([\n    [4.0, 12.0],\n    [12.0, 100.0]\n])  # example covariance matrix (must be positive definite)\n\nmu = np.array([10.0, 50.0])\n\nX = simulate_mvnormal(mu, cov, n=10_000, rng=rng)\npd.DataFrame(X, columns=[\"A\", \"B\"]).cov(), pd.DataFrame(X, columns=[\"A\", \"B\"]).corr()\n\n\n(           A           B\n A   4.059336   12.443491\n B  12.443491  101.482222,\n           A         B\n A  1.000000  0.613084\n B  0.613084  1.000000)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (Python)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html",
+    "href": "st2_r.html",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "",
+    "text": "6.1 Why simulation for these purposes?\nSimulation is a “controlled sandbox” for learning and validation:\nWe will walk through three simulations:",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#why-simulation-for-these-purposes",
+    "href": "st2_r.html#why-simulation-for-these-purposes",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "",
+    "text": "Theory understanding: create data from a known process and see what statistical theory predicts.\nModel validation: test whether your modeling workflow can discover real signal and how often it finds “signal” when there is none.\n\n\n\nCentral Limit Theorem (CLT): why averages tend to look normal.\nOmitted Variable Bias (OVB): what goes wrong when you leave out an important predictor.\nTarget shuffling (permutation tests): a practical way to detect “too-good-to-be-true” modeling results.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#setup",
+    "href": "st2_r.html#setup",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.2 Setup",
+    "text": "6.2 Setup\n\n\nCode\n# Core\nlibrary(stats)\nlibrary(graphics)\n\nset.seed(1234)  # reproducible randomness\n\n\n\n6.2.1 Helper functions\n\n\nCode\nstandardize &lt;- function(x) {\n  (x - mean(x)) / sd(x)\n}\n\ncorr_cholesky &lt;- function(rho) {\n  # R is a 2x2 correlation matrix; chol(R) returns an upper-triangular U such that t(U) %*% U = R\n  R &lt;- matrix(c(1, rho,\n                rho, 1), nrow = 2, byrow = TRUE)\n  U &lt;- chol(R)\n  U\n}\n\n# Fast OLS helpers (intercept always included)\nols_fit &lt;- function(y, X) {\n  # X can be a vector or matrix; returns coefficients and p-values\n  if (is.null(dim(X))) X &lt;- matrix(X, ncol = 1)\n  n &lt;- length(y)\n  k &lt;- ncol(X)\n\n  X1 &lt;- cbind(1, X)  # add intercept\n  p &lt;- ncol(X1)      # parameters including intercept\n\n  XtX &lt;- crossprod(X1)           # t(X1) %*% X1\n  Xty &lt;- crossprod(X1, y)        # t(X1) %*% y\n  beta &lt;- solve(XtX, Xty)        # coefficients\n\n  yhat &lt;- as.vector(X1 %*% beta)\n  resid &lt;- y - yhat\n\n  sse &lt;- sum(resid^2)\n  s2 &lt;- sse / (n - p)\n\n  vcov &lt;- s2 * solve(XtX)\n  se &lt;- sqrt(diag(vcov))\n\n  tstat &lt;- beta / se\n  pval &lt;- 2 * pt(-abs(tstat), df = n - p)\n\n  list(beta = beta, pval = pval, resid = resid, yhat = yhat)\n}\n\nadj_r2 &lt;- function(y, X) {\n  if (is.null(dim(X))) X &lt;- matrix(X, ncol = 1)\n  n &lt;- length(y)\n  k &lt;- ncol(X)\n\n  X1 &lt;- cbind(1, X)\n  beta &lt;- solve(crossprod(X1), crossprod(X1, y))\n  yhat &lt;- as.vector(X1 %*% beta)\n\n  sse &lt;- sum((y - yhat)^2)\n  sst &lt;- sum((y - mean(y))^2)\n\n  r2 &lt;- 1 - sse / sst\n  1 - (1 - r2) * (n - 1) / (n - k - 1)  # adjusted R^2\n}",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#central-limit-theorem-clt-via-simulation",
+    "href": "st2_r.html#central-limit-theorem-clt-via-simulation",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.3 1) Central Limit Theorem (CLT) via simulation",
+    "text": "6.3 1) Central Limit Theorem (CLT) via simulation\n\n6.3.1 The idea\nThe CLT says that when you take samples of sufficient size over and over, the average tends to look approximately normal as \\(n\\) grows even if the original data are not normal.\nWe’ll simulate repeated samples from different distributions and look at the distribution of the sample mean.\n\n\n6.3.2 Simulation plan\n\nChoose a sample size \\(n\\)\nRepeat this many times:\n\ndraw \\(n\\) random values\ncompute the mean\n\nPlot the distribution of those means\n\n\n\nCode\n# Controls\nn &lt;- 10\nn_sims &lt;- 10000\n\n# Each row is one sample of size n\nX_normal  &lt;- matrix(rnorm(n_sims * n, mean = 2,  sd = 5),  nrow = n_sims, ncol = n, byrow = TRUE)\nX_uniform &lt;- matrix(runif(n_sims * n, min = 5, max = 105), nrow = n_sims, ncol = n, byrow = TRUE)\nX_expon   &lt;- matrix(rexp(n_sims * n, rate = 1) + 3,        nrow = n_sims, ncol = n, byrow = TRUE)\n\nm_normal  &lt;- rowMeans(X_normal)\nm_uniform &lt;- rowMeans(X_uniform)\nm_expon   &lt;- rowMeans(X_expon)\n\nmean(m_normal); mean(m_uniform); mean(m_expon)\n\n\n[1] 2.014647\n\n\n[1] 54.9568\n\n\n[1] 3.998992\n\n\n\n\n6.3.3 Histograms of sample means\n\n\nCode\npar(mfrow = c(1, 3), mar = c(4, 4, 2, 1))\n\nhist(m_normal,  breaks = 50, main = \"Means from Normal data\",      xlab = \"Sample mean\")\nhist(m_uniform, breaks = 50, main = \"Means from Uniform data\",     xlab = \"Sample mean\")\nhist(m_expon,   breaks = 50, main = \"Means from Exponential data\", xlab = \"Sample mean\")\n\n\n\n\n\n\n\n\n\nCode\npar(mfrow = c(1, 1), mar = c(4, 4, 2, 1))\n\n\n\n\n6.3.4 Try increasing \\(n\\)\n\n\nCode\nsimulate_means &lt;- function(dist, n, n_sims) {\n  if (dist == \"normal\") {\n    X &lt;- matrix(rnorm(n_sims * n, mean = 2, sd = 5), nrow = n_sims, byrow = TRUE)\n  } else if (dist == \"uniform\") {\n    X &lt;- matrix(runif(n_sims * n, min = 5, max = 105), nrow = n_sims, byrow = TRUE)\n  } else if (dist == \"exponential\") {\n    X &lt;- matrix(rexp(n_sims * n) + 3, nrow = n_sims, byrow = TRUE)\n  } else {\n    stop(\"dist must be 'normal', 'uniform', or 'exponential'\")\n  }\n  rowMeans(X)\n}\n\nns &lt;- c(2, 5, 10, 30)\ndist &lt;- \"exponential\"\n\npar(mfrow = c(2, 2), mar = c(4, 4, 2, 1))\nfor (n_i in ns) {\n  m &lt;- simulate_means(dist, n_i, n_sims)\n  hist(m, breaks = 50, main = paste0(\"Exponential: means (n=\", n_i, \")\"), xlab = \"Sample mean\")\n}\n\n\n\n\n\n\n\n\n\nCode\npar(mfrow = c(1, 1), mar = c(4, 4, 2, 1))\n\n\n\n\n6.3.5 One more: a bimodal population\nPopulation: 50% \\(\\\\times \\\\mathcal{N}(2, 0.8)\\) + 50% \\(\\\\times \\\\mathcal{N}(8, 0.8)\\)\nMean \\(\\\\approx 5\\) and SD \\(\\\\approx 3.16\\).\n\n\nCode\nbimodal_population &lt;- function(size) {\n  mix &lt;- runif(size)\n  ifelse(mix &lt; 0.5,\n         rnorm(size, mean = 2, sd = 0.8),\n         rnorm(size, mean = 8, sd = 0.8))\n}\n\npopulation &lt;- bimodal_population(100000)\nhist(population, breaks = 60,\n     main = \"Bimodal Population: 50% N(2,0.8) + 50% N(8,0.8)\",\n     xlab = \"Value\")\n\n\n\n\n\n\n\n\n\nCode\ncat(\"Population mean:\", mean(population), \"\\\\n\")\n\n\nPopulation mean: 5.008554 \\n\n\n\nCode\ncat(\"Population sd:\", sd(population), \"\\\\n\")\n\n\nPopulation sd: 3.105594 \\n\n\n\nCode\nsimulate_sample_means &lt;- function(sample_size, sims = 10000) {\n  means &lt;- numeric(sims)\n  for (i in seq_len(sims)) {\n    means[i] &lt;- mean(bimodal_population(sample_size))\n  }\n  means\n}\n\nmeans_5   &lt;- simulate_sample_means(5)\nmeans_30  &lt;- simulate_sample_means(30)\nmeans_100 &lt;- simulate_sample_means(100)\n\npar(mfrow = c(3, 1), mar = c(4, 4, 2, 1))\nhist(means_5,   breaks = 50, main = \"Sampling Distribution of Mean (n=5)\",   xlab = \"Sample mean\")\nhist(means_30,  breaks = 50, main = \"Sampling Distribution of Mean (n=30)\",  xlab = \"Sample mean\")\nhist(means_100, breaks = 50, main = \"Sampling Distribution of Mean (n=100)\", xlab = \"Sample mean\")\n\n\n\n\n\n\n\n\n\nCode\npar(mfrow = c(1, 1), mar = c(4, 4, 2, 1))",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#omitted-variable-bias-ovb-via-simulation",
+    "href": "st2_r.html#omitted-variable-bias-ovb-via-simulation",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.4 2) Omitted Variable Bias (OVB) via simulation",
+    "text": "6.4 2) Omitted Variable Bias (OVB) via simulation\n\n6.4.1 The idea\nSuppose the true data generating process (DGP) is:\n\\[\nY = \\\\beta_0 + \\\\beta_1 X_1 + \\\\beta_2 X_2 + \\\\varepsilon\n\\]\nIf you fit the wrong model:\n\\[\nY \\\\approx \\\\beta_0 + \\\\beta_1 X_1 + \\\\varepsilon\n\\]\nthen the estimated \\(\\\\hat{\\\\beta}_1\\) can be biased if:\n\n\\(X_2\\) is truly important (\\(\\\\beta_2 \\\\neq 0\\)), and\n\n\\(X_2\\) is correlated with \\(X_1\\).\n\n\n\n6.4.2 Simulation plan\nWe compare three situations across many simulated datasets:\n\nCorrect model: regress \\(Y\\) on \\(X_1\\) and \\(X_2\\)\nOmitted variable, correlated: regress \\(Y\\) on \\(X_1\\) only, when \\(X_1\\) and \\(X_2\\) are correlated\nOmitted variable, uncorrelated: regress \\(Y\\) on \\(X_1\\) only, when the omitted \\(X_2\\) is not correlated with \\(X_1\\)\n\nWe examine:\n\ndistribution of \\(\\\\hat{\\\\beta}_1\\)\ndistribution of the p-value for \\(X_1\\)\nhow often the model says “\\(X_1\\) is NOT significant” (\\(p &gt; 0.05\\))\n\n\n\nCode\n# Controls\nn &lt;- 50\nn_sims &lt;- 10000\n\nbeta0 &lt;- -13\nbeta1 &lt;- 1.21\nbeta2 &lt;- 3.45\nrho &lt;- 0.6\nnoise_sd &lt;- 1.5\n\nU &lt;- corr_cholesky(rho)  # upper-triangular\n\n\n\n\n6.4.3 Generate correlated predictors (\\(X_1, X_2\\))\nDraw independent standard normals, then apply Cholesky transform:\nIf U &lt;- chol(R), then Z %*% U has correlation matrix R.\n\n\nCode\n# Independent normals, shape = (n_sims*n, 2)\nZ &lt;- matrix(rnorm(n_sims * n * 2), ncol = 2)\n\n# Correlated normals\nXcorr &lt;- Z %*% U\n\n# Put into simulation-by-row matrices\nX1      &lt;- matrix(Xcorr[, 1], nrow = n_sims, ncol = n, byrow = TRUE)\nX2_corr &lt;- matrix(Xcorr[, 2], nrow = n_sims, ncol = n, byrow = TRUE)\n\n# Uncorrelated X2\nX2_unc &lt;- matrix(rnorm(n_sims * n), nrow = n_sims, ncol = n, byrow = TRUE)\n\n# Noise\neps &lt;- matrix(rnorm(n_sims * n, mean = 0, sd = noise_sd), nrow = n_sims, ncol = n, byrow = TRUE)\n\n# Outcomes\nY_corr &lt;- beta0 + beta1 * X1 + beta2 * X2_corr + eps\nY_unc  &lt;- beta0 + beta1 * X1 + beta2 * X2_unc  + eps\n\ndim(X1); dim(Y_corr)\n\n\n[1] 10000    50\n\n\n[1] 10000    50\n\n\n\n\n6.4.4 Fit models across simulations\nWe’ll store the estimated coefficient on \\(X_1\\) and its p-value.\n\n\nCode\nb1_correct   &lt;- numeric(n_sims)\nb1_omit_corr &lt;- numeric(n_sims)\nb1_omit_unc  &lt;- numeric(n_sims)\n\np1_correct   &lt;- numeric(n_sims)\np1_omit_corr &lt;- numeric(n_sims)\np1_omit_unc  &lt;- numeric(n_sims)\n\nfor (s in seq_len(n_sims)) {\n  # Correct model: Y_corr ~ X1 + X2_corr\n  fit_c &lt;- ols_fit(Y_corr[s, ], cbind(X1[s, ], X2_corr[s, ]))\n  b1_correct[s] &lt;- fit_c$beta[2]\n  p1_correct[s] &lt;- fit_c$pval[2]\n\n  # Omitted X2 when correlated: Y_corr ~ X1\n  fit_oc &lt;- ols_fit(Y_corr[s, ], X1[s, ])\n  b1_omit_corr[s] &lt;- fit_oc$beta[2]\n  p1_omit_corr[s] &lt;- fit_oc$pval[2]\n\n  # Omitted X2 when uncorrelated: Y_unc ~ X1\n  fit_ou &lt;- ols_fit(Y_unc[s, ], X1[s, ])\n  b1_omit_unc[s] &lt;- fit_ou$beta[2]\n  p1_omit_unc[s] &lt;- fit_ou$pval[2]\n}\n\nmean(b1_correct); mean(b1_omit_corr); mean(b1_omit_unc)\n\n\n[1] 1.208703\n\n\n[1] 3.283899\n\n\n[1] 1.214077\n\n\n\n\n6.4.5 Coefficient distributions (focus on \\(\\\\hat{\\\\beta}_1\\))\n\n\nCode\npar(mfrow = c(3, 1), mar = c(4, 4, 2, 1))\n\nhist(b1_correct, breaks = 60, main = \"Correct model: distribution of b1 (X1)\", xlab = \"Estimated b1\")\nabline(v = beta1, lwd = 2)\n\nhist(b1_omit_corr, breaks = 60, main = \"Omitted X2 (correlated): distribution of b1 (X1)\", xlab = \"Estimated b1\")\nabline(v = beta1, lwd = 2)\n\nhist(b1_omit_unc, breaks = 60, main = \"Omitted X2 (uncorrelated): distribution of b1 (X1)\", xlab = \"Estimated b1\")\nabline(v = beta1, lwd = 2)\n\n\n\n\n\n\n\n\n\nCode\npar(mfrow = c(1, 1), mar = c(4, 4, 2, 1))\n\n\n\n\n6.4.6 P-value distributions for \\(X_1\\)\nIn the correlated-omitted-variable case, p-values for \\(X_1\\) can become extremely small.\nA standard histogram can look “empty” if everything piles up near 0.\nSo we’ll do two views:\n\na zoomed p-value histogram, and\n\na histogram of \\(-\\\\log_{10}(p)\\).\n\n\n\nCode\nhist_pvals_zoom &lt;- function(pvals, main, ref = 0.05) {\n  p &lt;- pvals[is.finite(pvals)]\n  if (length(p) == 0) {\n    plot.new(); title(main); text(0.5, 0.5, \"No finite p-values\")\n    return(invisible(NULL))\n  }\n  upper &lt;- as.numeric(quantile(p, 0.99))\n  upper &lt;- max(upper, 1e-8)\n  upper &lt;- min(upper, 1)\n\n  hist(p, breaks = 60, xlim = c(0, upper), main = main, xlab = \"p-value (zoomed)\")\n  if (upper &gt;= ref) abline(v = ref, lwd = 2)\n}\n\npar(mfrow = c(3, 1), mar = c(4, 4, 2, 1))\nhist_pvals_zoom(p1_correct,   \"Correct model: p-values for X1\")\nhist_pvals_zoom(p1_omit_corr, \"Omitted X2 (correlated): p-values for X1\")\nhist_pvals_zoom(p1_omit_unc,  \"Omitted X2 (uncorrelated): p-values for X1\")\n\n\n\n\n\n\n\n\n\nCode\npar(mfrow = c(1, 1), mar = c(4, 4, 2, 1))\n\n\n\n\nCode\nneglog10 &lt;- function(p) {\n  p &lt;- p[is.finite(p)]\n  p &lt;- pmax(p, 1e-300)  # avoid log(0)\n  -log10(p)\n}\n\npar(mfrow = c(3, 1), mar = c(4, 4, 2, 1))\n\nhist(neglog10(p1_correct), breaks = 60,\n     main = \"Correct model: -log10(p) for X1\",\n     xlab = expression(-log[10](p)))\nabline(v = -log10(0.05), lwd = 2)\n\nhist(neglog10(p1_omit_corr), breaks = 60,\n     main = \"Omitted X2 (correlated): -log10(p) for X1\",\n     xlab = expression(-log[10](p)))\nabline(v = -log10(0.05), lwd = 2)\n\nhist(neglog10(p1_omit_unc), breaks = 60,\n     main = \"Omitted X2 (uncorrelated): -log10(p) for X1\",\n     xlab = expression(-log[10](p)))\nabline(v = -log10(0.05), lwd = 2)\n\n\n\n\n\n\n\n\n\nCode\npar(mfrow = c(1, 1), mar = c(4, 4, 2, 1))\n\n\n\n\n6.4.7 “How often is \\(X_1\\) not significant?”\n\n\nCode\nnot_sig_correct   &lt;- mean(p1_correct &gt; 0.05)   * 100\nnot_sig_omit_corr &lt;- mean(p1_omit_corr &gt; 0.05) * 100\nnot_sig_omit_unc  &lt;- mean(p1_omit_unc &gt; 0.05)  * 100\n\ndata.frame(\n  Model = c(\"Correct: Y ~ X1 + X2\",\n            \"Omitted X2, correlated: Y ~ X1\",\n            \"Omitted X2, uncorrelated: Y ~ X1\"),\n  pct_p_gt_0_05 = c(not_sig_correct, not_sig_omit_corr, not_sig_omit_unc)\n)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#target-shuffling-permutation-tests-for-model-validation",
+    "href": "st2_r.html#target-shuffling-permutation-tests-for-model-validation",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.5 3) Target shuffling (permutation tests) for model validation",
+    "text": "6.5 3) Target shuffling (permutation tests) for model validation\n\n6.5.1 The idea\nTarget shuffling is a simple sanity check:\n\nFit your model to the real target \\(Y\\) and record a metric (e.g., adjusted \\(R^2\\)).\nShuffle \\(Y\\) (break the relationship between features and target).\nFit the same model many times on shuffled targets.\nCompare the real metric to the shuffled distribution.\n\nIf the real metric is not clearly better than the shuffled distribution, your modeling results might not be trustworthy.\n\n\n\n6.5.2 3A) Fake data example (continuous target)\nWe create a dataset where only two predictors really matter: \\(X_2\\) and \\(X_8\\).\n\n\nCode\nn &lt;- 10000\np &lt;- 8\n\nX &lt;- matrix(rnorm(n * p), nrow = n, ncol = p)\nerr &lt;- rnorm(n, mean = 0, sd = 8)\n\n# True DGP: Y = 5 + 2*X2 - 3*X8 + err\nY &lt;- 5 + 2 * X[, 2] - 3 * X[, 8] + err  # R is 1-indexed\n\n# All predictors\ntrue_adj_r2 &lt;- adj_r2(Y, X)\n\n# \"Real\" model (only X2 and X8)\nreal_adj_r2 &lt;- adj_r2(Y, X[, c(2, 8)])\n\ncat(sprintf(\"Adjusted R^2 (REAL model: X2 + X8): %.4f\\n\", real_adj_r2))\n\n\nAdjusted R^2 (REAL model: X2 + X8): 0.1665\n\n\nCode\ncat(sprintf(\"Adjusted R^2 (ALL predictors: X1..X8): %.4f\\n\", true_adj_r2))\n\n\nAdjusted R^2 (ALL predictors: X1..X8): 0.1665\n\n\nNow shuffle \\(Y\\) many times and refit the same model each time.\n\n\nCode\nn_perm &lt;- 1000\nadj_r2_perm &lt;- numeric(n_perm)\n\nfor (i in seq_len(n_perm)) {\n  Y_shuff &lt;- sample(Y, size = n, replace = FALSE)\n  adj_r2_perm[i] &lt;- adj_r2(Y_shuff, X)\n}\n\nmean(adj_r2_perm); true_adj_r2\n\n\n[1] -2.71615e-06\n\n\n[1] 0.1664625\n\n\nPlot the permutation distribution and mark the true result.\n\n\nCode\nhist(adj_r2_perm, breaks = 50,\n     main = \"Target Shuffling: Adjusted R^2 under 'no relationship' vs. True model\",\n     xlab = \"Adjusted R^2\")\nabline(v = true_adj_r2, lwd = 3)\n\n\n\n\n\n\n\n\n\nA useful p-value-like summary:\n\n\nCode\np_like &lt;- mean(adj_r2_perm &gt;= true_adj_r2)\np_like\n\n\n[1] 0\n\n\nThat value answers:\n\n“If there were no true relationship, how often would we see an adjusted \\(R^2\\) at least this large just by chance?”\n\n\n\n\n6.5.3 3B) How many “significant variables” appear by chance?\nEven with shuffled targets, some coefficients may look significant at the 0.05 level just by random luck.\nWe’ll count, for each shuffled model, how many predictors show \\(p &lt; 0.05\\).\n\n\nCode\nsig_counts &lt;- integer(n_perm)\n\nfor (i in seq_len(n_perm)) {\n  Y_shuff &lt;- sample(Y, size = n, replace = FALSE)\n\n  fit &lt;- ols_fit(Y_shuff, X)\n  # p-values include intercept at index 1; predictors are 2..(p+1)\n  sig_counts[i] &lt;- sum(fit$pval[-1] &lt; 0.05)\n}\n\nhead(sig_counts, 10); mean(sig_counts)\n\n\n [1] 0 0 0 0 0 0 0 0 0 0\n\n\n[1] 0.391\n\n\nHistogram of “number of significant predictors” in shuffled data:\n\n\nCode\nhist(sig_counts,\n     breaks = seq(-0.5, p + 0.5, by = 1),\n     main = \"Target Shuffling: # of 'significant' predictors (p&lt;0.05) by chance\",\n     xlab = \"Count of significant predictors\")\n\n\n\n\n\n\n\n\n\nCompare to the true model’s number of significant predictors:\n\n\nCode\nfit_true &lt;- ols_fit(Y, X)\ntrue_sig_count &lt;- sum(fit_true$pval[-1] &lt; 0.05)\ntrue_sig_count\n\n\n[1] 3",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#summary-what-you-should-take-away",
+    "href": "st2_r.html#summary-what-you-should-take-away",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.6 Summary: what you should take away",
+    "text": "6.6 Summary: what you should take away\n\n6.6.1 CLT\n\nEven when data are not normal, averages tend to become normal-looking as \\(n\\) grows.\nSimulation is a fast way to “see” CLT, not just read it.\n\n\n\n6.6.2 Omitted Variable Bias\n\nIf you omit an important variable that is correlated with an included predictor, your coefficient estimates can become biased.\nIf the omitted variable is uncorrelated with the included predictor, estimates are typically unbiased but less precise (standard errors get larger), which affects p-values and power.\nSimulation makes this obvious because we know the truth (the DGP).\n\n\n\n6.6.3 Target shuffling\n\nA powerful sanity check: “If I break the relationship between \\(X\\) and \\(Y\\), do I still get great results?”\nHelps detect overfitting, leakage, and chance patterns—especially in small or noisy datasets.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#simulation-fundamentals-distributions-and-relationships",
+    "href": "st2_r.html#simulation-fundamentals-distributions-and-relationships",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.7 Simulation fundamentals: distributions and relationships",
+    "text": "6.7 Simulation fundamentals: distributions and relationships\nWhen you build a simulation, two questions matter more than anything else:\n\nWhat is the distribution of each variable?\n(shape, range, skew, discrete vs continuous, heavy tails, etc.)\nWhat relationships should exist between variables?\n(correlation, causal links, time dependence, constraints like “must sum to 100%,” etc.)\n\nIf either part is unrealistic, your simulation can look “scientific” but teach the wrong lesson.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#a-menu-of-common-distributions-and-when-to-use-them",
+    "href": "st2_r.html#a-menu-of-common-distributions-and-when-to-use-them",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.8 A menu of common distributions (and when to use them)",
+    "text": "6.8 A menu of common distributions (and when to use them)\nBelow are starter examples. In practice, you choose parameters using:\n\nhistorical data,\ndomain knowledge,\nor expert judgement (e.g., best-case / expected / worst-case).\n\n\n6.8.1 Normal (Gaussian)\n\n\nCode\nx &lt;- rnorm(10000, mean = 0, sd = 1)\nhist(x, breaks = 60, main = \"Normal(0,1)\")\n\n\n\n\n\n\n\n\n\n\n\n6.8.2 Uniform\n\n\nCode\nx &lt;- runif(10000, min = 0, max = 1)\nhist(x, breaks = 60, main = \"Uniform(0,1)\")\n\n\n\n\n\n\n\n\n\n\n\n6.8.3 Exponential\n\n\nCode\nx &lt;- rexp(10000, rate = 1/2)  # mean = 2\nhist(x, breaks = 60, main = \"Exponential(mean=2)\")\n\n\n\n\n\n\n\n\n\n\n\n6.8.4 Binomial / Bernoulli\n\n\nCode\nbern &lt;- rbinom(10000, size = 1, prob = 0.15)\nbinom &lt;- rbinom(10000, size = 20, prob = 0.15)\n\ntable(bern)\n\n\nbern\n   0    1 \n8513 1487 \n\n\nCode\nmean(binom)\n\n\n[1] 2.9927\n\n\n\n\n6.8.5 Poisson\n\n\nCode\nx &lt;- rpois(10000, lambda = 3)\nhist(x, breaks = 0:15 - 0.5, main = \"Poisson(lambda=3)\", xlab = \"Count\")\n\n\n\n\n\n\n\n\n\n\n\n6.8.6 Lognormal\n\n\nCode\nx &lt;- rlnorm(10000, meanlog = 0, sdlog = 0.6)\nhist(x, breaks = 60, main = \"Lognormal(meanlog=0, sdlog=0.6)\")\n\n\n\n\n\n\n\n\n\n\n\n6.8.7 Triangular (expert low / most-likely / high)\nBase R doesn’t include a triangular RNG by default, so here’s a simple inverse-CDF sampler.\n\n\nCode\nrtri &lt;- function(n, left, mode, right) {\n  u &lt;- runif(n)\n  c &lt;- (mode - left) / (right - left)\n\n  x &lt;- ifelse(u &lt; c,\n              left + sqrt(u * (right - left) * (mode - left)),\n              right - sqrt((1 - u) * (right - left) * (right - mode)))\n  x\n}\n\nleft &lt;- 10; mode &lt;- 18; right &lt;- 40\nx &lt;- rtri(10000, left, mode, right)\nhist(x, breaks = 60, main = sprintf(\"Triangular(%s,%s,%s)\", left, mode, right))\n\n\n\n\n\n\n\n\n\n\n\n6.8.8 Beta (bounded 0–1)\n\n\nCode\nx &lt;- rbeta(10000, shape1 = 2, shape2 = 8)\nhist(x, breaks = 60, main = \"Beta(2,8)\")",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "st2_r.html#adding-correlation-between-multiple-variables",
+    "href": "st2_r.html#adding-correlation-between-multiple-variables",
+    "title": "6  Simulation for Theory Understanding & Model Validation (R)",
+    "section": "6.9 Adding correlation between multiple variables",
+    "text": "6.9 Adding correlation between multiple variables\n\n6.9.1 Big picture\nIf you have multiple variables \\(X_1, X_2, \\dots, X_k\\), relationships often start with a correlation matrix:\n\n\\(\\mathrm{Corr}(X_i, X_i) = 1\\) on the diagonal\n\n\\(\\mathrm{Corr}(X_i, X_j)\\) off-diagonal\n\nFor \\(k\\) variables, you need a \\(k \\times k\\) correlation matrix, not a single correlation number.\n\n\n6.9.2 Correlation vs covariance\n\nA correlation matrix is unitless (values between -1 and 1).\nA covariance matrix has units, and depends on scale.\n\nIf you start with a correlation matrix \\(R\\) and standard deviations in a diagonal matrix \\(D\\), then:\n\\[\n\\Sigma = D R D\n\\]\n\n\n6.9.3 Simulating correlated multivariate normal data\n\n\nCode\ncov_from_corr &lt;- function(R, sds) {\n  D &lt;- diag(sds)\n  D %*% R %*% D\n}\n\nsimulate_mvnormal &lt;- function(mu, cov, n) {\n  # chol(cov) returns upper U with t(U) %*% U = cov\n  U &lt;- chol(cov)\n  Z &lt;- matrix(rnorm(n * length(mu)), nrow = n, ncol = length(mu))\n  X &lt;- Z %*% U\n  sweep(X, 2, mu, \"+\")\n}\n\n\n\n6.9.3.1 Example with 3 variables and multiple correlations\n\n\nCode\nR &lt;- matrix(c(\n  1.0, 0.6, 0.2,\n  0.6, 1.0, 0.4,\n  0.2, 0.4, 1.0\n), nrow = 3, byrow = TRUE)\n\nmu &lt;- c(10, 50, 0)\nsds &lt;- c(2, 10, 1.5)\n\ncov &lt;- cov_from_corr(R, sds)\nX &lt;- simulate_mvnormal(mu, cov, n = 10000)\n\ndf &lt;- as.data.frame(X)\nnames(df) &lt;- c(\"X1\", \"X2\", \"X3\")\n\ncor(df)\n\n\n          X1        X2        X3\nX1 1.0000000 0.6019657 0.2096981\nX2 0.6019657 1.0000000 0.4104056\nX3 0.2096981 0.4104056 1.0000000\n\n\n\n\n\n6.9.4 If you already have a covariance matrix\n\n\nCode\ncov2 &lt;- matrix(c(\n  4, 12,\n  12, 100\n), nrow = 2, byrow = TRUE)\n\nmu2 &lt;- c(10, 50)\nX2 &lt;- simulate_mvnormal(mu2, cov2, n = 10000)\n\ndf2 &lt;- as.data.frame(X2)\nnames(df2) &lt;- c(\"A\", \"B\")\n\ncov(df2)\n\n\n         A        B\nA  4.02692 11.93165\nB 11.93165 98.33675\n\n\nCode\ncor(df2)\n\n\n          A         B\nA 1.0000000 0.5995925\nB 0.5995925 1.0000000",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
   }
 ]
