@@ -4,10 +4,10 @@
     "href": "index.html",
     "title": "Simulation",
     "section": "",
-    "text": "This is a Python and R codebook to accompany the Simulation class from Spring 2026",
+    "text": "This is a Python and R codebook to accompany the Simulation and Risk class from Spring 2026",
     "crumbs": [
       "Home",
-      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Simulation</span>"
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Simulation and Risk</span>"
     ]
   },
   {
@@ -15,7 +15,7 @@
     "href": "about.html",
     "title": "2  About",
     "section": "",
-    "text": "This document contains Python and R code covering some of the core concepts in simulation.",
+    "text": "This document contains Python and R code covering some of the core concepts in simulation and risk.",
     "crumbs": [
       "Home",
       "<span class='chapter-number'>2</span>  <span class='chapter-title'>About</span>"
@@ -114,7 +114,7 @@
     "href": "sc5_p.html#download-prices-and-compute-annual-returns",
     "title": "3  Core Concepts in Simulation (Python)",
     "section": "5.2 Download prices and compute annual returns",
-    "text": "5.2 Download prices and compute annual returns\n\n\nShow code\ntry:\n    import yfinance as yf\n    HAVE_YFINANCE = True\nexcept Exception:\n    HAVE_YFINANCE = False\n\nHAVE_YFINANCE\n\n\nTrue\n\n\n\n\nShow code\ndef get_close_series(raw: pd.DataFrame, ticker: str) -&gt; pd.Series:\n    \"\"\"Extract a Close price series from yfinance output (handles MultiIndex columns).\"\"\"\n    if raw is None or raw.empty:\n        raise ValueError(\"No data returned. Try re-running, reducing the date range, or waiting a bit.\")\n\n    if isinstance(raw.columns, pd.MultiIndex):\n        # Usually: level 0 = field (Open/High/Low/Close), level 1 = ticker\n        if \"Close\" not in raw.columns.get_level_values(0):\n            raise KeyError(f\"'Close' not found in fields: {raw.columns.get_level_values(0).unique().tolist()}\")\n        close_df = raw[\"Close\"]\n        if isinstance(close_df, pd.DataFrame):\n            if ticker in close_df.columns:\n                return close_df[ticker].dropna()\n            # If only one column exists, take it\n            if close_df.shape[1] == 1:\n                return close_df.iloc[:, 0].dropna()\n            return close_df.iloc[:, 0].dropna()\n        return close_df.dropna()\n\n    # Flat columns\n    if \"Close\" in raw.columns:\n        return raw[\"Close\"].dropna()\n\n    raise KeyError(f\"Couldn't find 'Close' in columns: {list(raw.columns)}\")\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    ticker = \"^GSPC\"\n    raw = yf.download(ticker, start=\"1950-01-01\", progress=False, auto_adjust=True)\n    close = get_close_series(raw, ticker=ticker)\n\n    px_year_end = close.resample(\"YE\").last()\n    hist_returns = px_year_end.pct_change().dropna()\n    display(hist_returns.describe())\nelse:\n    print(\"yfinance not available in this environment. Install with: pip install yfinance\")\n\n\ncount    76.000000\nmean      0.092859\nstd       0.164955\nmin      -0.384858\n25%      -0.001840\n50%       0.120442\n75%       0.209799\nmax       0.450222\nName: ^GSPC, dtype: float64\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    plt.figure()\n    plt.hist(hist_returns, bins=30)\n    plt.title(\"Historical S&P 500 Annual Returns\")\n    plt.xlabel(\"Annual Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()",
+    "text": "5.2 Download prices and compute annual returns\n\n\nShow code\ntry:\n    import yfinance as yf\n    HAVE_YFINANCE = True\nexcept Exception:\n    HAVE_YFINANCE = False\n\nHAVE_YFINANCE\n\n\nTrue\n\n\n\n\nShow code\ndef get_close_series(raw: pd.DataFrame, ticker: str) -&gt; pd.Series:\n    \"\"\"Extract a Close price series from yfinance output (handles MultiIndex columns).\"\"\"\n    if raw is None or raw.empty:\n        raise ValueError(\"No data returned. Try re-running, reducing the date range, or waiting a bit.\")\n\n    if isinstance(raw.columns, pd.MultiIndex):\n        # Usually: level 0 = field (Open/High/Low/Close), level 1 = ticker\n        if \"Close\" not in raw.columns.get_level_values(0):\n            raise KeyError(f\"'Close' not found in fields: {raw.columns.get_level_values(0).unique().tolist()}\")\n        close_df = raw[\"Close\"]\n        if isinstance(close_df, pd.DataFrame):\n            if ticker in close_df.columns:\n                return close_df[ticker].dropna()\n            # If only one column exists, take it\n            if close_df.shape[1] == 1:\n                return close_df.iloc[:, 0].dropna()\n            return close_df.iloc[:, 0].dropna()\n        return close_df.dropna()\n\n    # Flat columns\n    if \"Close\" in raw.columns:\n        return raw[\"Close\"].dropna()\n\n    raise KeyError(f\"Couldn't find 'Close' in columns: {list(raw.columns)}\")\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    ticker = \"^GSPC\"\n    raw = yf.download(ticker, start=\"1950-01-01\", progress=False, auto_adjust=True)\n    close = get_close_series(raw, ticker=ticker)\n\n    px_year_end = close.resample(\"YE\").last()\n    hist_returns = px_year_end.pct_change().dropna()\n    display(hist_returns.describe())\nelse:\n    print(\"yfinance not available in this environment. Install with: pip install yfinance\")\n\n\ncount    76.000000\nmean      0.092415\nstd       0.165244\nmin      -0.384858\n25%      -0.009298\n50%       0.120442\n75%       0.209799\nmax       0.450222\nName: ^GSPC, dtype: float64\n\n\n\n\nShow code\nif HAVE_YFINANCE:\n    plt.figure()\n    plt.hist(hist_returns, bins=30)\n    plt.title(\"Historical S&P 500 Annual Returns\")\n    plt.xlabel(\"Annual Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()",
     "crumbs": [
       "Home",
       "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
@@ -125,7 +125,7 @@
     "href": "sc5_p.html#fit-a-kde-and-simulate-new-returns",
     "title": "3  Core Concepts in Simulation (Python)",
     "section": "5.3 Fit a KDE and simulate new returns",
-    "text": "5.3 Fit a KDE and simulate new returns\n\n\nShow code\ntry:\n    from sklearn.neighbors import KernelDensity\n    HAVE_SKLEARN = True\nexcept Exception:\n    HAVE_SKLEARN = False\n\nHAVE_SKLEARN\n\n\nTrue\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    bandwidth = 0.07  # simple starting choice\n\n    kde = KernelDensity(kernel=\"gaussian\", bandwidth=bandwidth)\n    kde.fit(hist_returns.to_numpy().reshape(-1, 1))\n\n    sim_returns = kde.sample(n_sims, random_state=SEED).reshape(-1)\n\n    P0 = 1000\n    P1_kde = P0 * (1 + sim_returns)\n\n    display(summarize_sim(P1_kde, initial_value=P0))\nelse:\n    print(\"Skipping KDE simulation (need yfinance and scikit-learn).\")\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1091.791971\n1106.995704\n0.2943\n0.130517\n0.357491\n\n\n\n\n\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    plt.figure()\n    plt.hist(sim_returns, bins=50)\n    plt.title(\"Simulated Annual Returns (KDE)\")\n    plt.xlabel(\"Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()\n\n    plt.figure()\n    plt.hist(P1_kde, bins=50)\n    plt.axvline(P0, linewidth=2)\n    plt.title(\"One-Year Final Value Distribution (KDE returns)\")\n    plt.xlabel(\"Final Value\")\n    plt.ylabel(\"Frequency\")\n    plt.show()",
+    "text": "5.3 Fit a KDE and simulate new returns\n\n\nShow code\ntry:\n    from sklearn.neighbors import KernelDensity\n    HAVE_SKLEARN = True\nexcept Exception:\n    HAVE_SKLEARN = False\n\nHAVE_SKLEARN\n\n\nTrue\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    bandwidth = 0.07  # simple starting choice\n\n    kde = KernelDensity(kernel=\"gaussian\", bandwidth=bandwidth)\n    kde.fit(hist_returns.to_numpy().reshape(-1, 1))\n\n    sim_returns = kde.sample(n_sims, random_state=SEED).reshape(-1)\n\n    P0 = 1000\n    P1_kde = P0 * (1 + sim_returns)\n\n    display(summarize_sim(P1_kde, initial_value=P0))\nelse:\n    print(\"Skipping KDE simulation (need yfinance and scikit-learn).\")\n\n\n\n\n\n\n\n\n\nInitial Value\nMean Final Value\nMedian Final Value\nProb(Lose Money)\n55% Return Level\n95% Return Level\n\n\n\n\n0\n1000\n1091.367045\n1106.908915\n0.2968\n0.130417\n0.357491\n\n\n\n\n\n\n\n\n\nShow code\nif HAVE_YFINANCE and HAVE_SKLEARN:\n    plt.figure()\n    plt.hist(sim_returns, bins=50)\n    plt.title(\"Simulated Annual Returns (KDE)\")\n    plt.xlabel(\"Return\")\n    plt.ylabel(\"Frequency\")\n    plt.show()\n\n    plt.figure()\n    plt.hist(P1_kde, bins=50)\n    plt.axvline(P0, linewidth=2)\n    plt.title(\"One-Year Final Value Distribution (KDE returns)\")\n    plt.xlabel(\"Final Value\")\n    plt.ylabel(\"Frequency\")\n    plt.show()",
     "crumbs": [
       "Home",
       "<span class='chapter-number'>3</span>  <span class='chapter-title'>Core Concepts in Simulation (Python)</span>"
@@ -334,7 +334,7 @@
     "href": "sc_r.html#download-prices-and-compute-annual-returns",
     "title": "4  Core Concepts in Simulation (R)",
     "section": "6.2 Download prices and compute annual returns",
-    "text": "6.2 Download prices and compute annual returns\n\n\nShow code\nhave_quantmod &lt;- requireNamespace(\"quantmod\", quietly = TRUE)\nhave_ks &lt;- requireNamespace(\"ks\", quietly = TRUE)\n\nhave_quantmod\n\n\n[1] TRUE\n\n\nShow code\nhave_ks\n\n\n[1] TRUE\n\n\n\n\nShow code\nif (!have_quantmod) {\n  message(\"Skipping data download (install quantmod with: install.packages('quantmod'))\")\n}\nif (!have_ks) {\n  message(\"Skipping KDE sampling (install ks with: install.packages('ks'))\")\n}\n\n\n\n\nShow code\nif (have_quantmod && have_ks) {\n  library(quantmod)\n  library(ks)\n\n  ticker &lt;- \"^GSPC\"\n\n  # Download daily data from Yahoo Finance (can fail if Yahoo blocks temporarily)\n  suppressWarnings(getSymbols(ticker, src = \"yahoo\", auto.assign = TRUE))\n\n  # quantmod names the object GSPC (removes ^)\n  px &lt;- Ad(GSPC)\n\n  # Year-end prices and annual returns\n  px_year_end &lt;- to.yearly(px, indexAt = \"lastof\", OHLC = FALSE)\n  hist_returns &lt;- as.numeric(ROC(px_year_end, type = \"discrete\"))[-1]  # drop first NA\n\n  print(summary(hist_returns))\n\n  hist(hist_returns, breaks = 30,\n       main = \"Historical S&P 500 Annual Returns\",\n       xlab = \"Annual Return\")\n}\n\n\n     Min.   1st Qu.    Median      Mean   3rd Qu.      Max. \n-0.384858 -0.002125  0.134057  0.100121  0.233816  0.296013",
+    "text": "6.2 Download prices and compute annual returns\n\n\nShow code\nhave_quantmod &lt;- requireNamespace(\"quantmod\", quietly = TRUE)\nhave_ks &lt;- requireNamespace(\"ks\", quietly = TRUE)\n\nhave_quantmod\n\n\n[1] TRUE\n\n\nShow code\nhave_ks\n\n\n[1] TRUE\n\n\n\n\nShow code\nif (!have_quantmod) {\n  message(\"Skipping data download (install quantmod with: install.packages('quantmod'))\")\n}\nif (!have_ks) {\n  message(\"Skipping KDE sampling (install ks with: install.packages('ks'))\")\n}\n\n\n\n\nShow code\nif (have_quantmod && have_ks) {\n  library(quantmod)\n  library(ks)\n\n  ticker &lt;- \"^GSPC\"\n\n  # Download daily data from Yahoo Finance (can fail if Yahoo blocks temporarily)\n  suppressWarnings(getSymbols(ticker, src = \"yahoo\", auto.assign = TRUE))\n\n  # quantmod names the object GSPC (removes ^)\n  px &lt;- Ad(GSPC)\n\n  # Year-end prices and annual returns\n  px_year_end &lt;- to.yearly(px, indexAt = \"lastof\", OHLC = FALSE)\n  hist_returns &lt;- as.numeric(ROC(px_year_end, type = \"discrete\"))[-1]  # drop first NA\n\n  print(summary(hist_returns))\n\n  hist(hist_returns, breaks = 30,\n       main = \"Historical S&P 500 Annual Returns\",\n       xlab = \"Annual Return\")\n}\n\n\n     Min.   1st Qu.    Median      Mean   3rd Qu.      Max. \n-0.384858 -0.003649  0.134057  0.099348  0.233816  0.296013",
     "crumbs": [
       "Home",
       "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
@@ -345,7 +345,7 @@
     "href": "sc_r.html#fit-a-kde-and-simulate-new-returns",
     "title": "4  Core Concepts in Simulation (R)",
     "section": "6.3 Fit a KDE and simulate new returns",
-    "text": "6.3 Fit a KDE and simulate new returns\n\n\nShow code\nif (have_quantmod && have_ks) {\n  bandwidth &lt;- 0.07  # simple starting choice\n\n  fhat &lt;- kde(x = hist_returns, h = bandwidth)\n\n  n_sims &lt;- 10000\n  sim_returns &lt;- as.numeric(rkde(fhat = fhat, n = n_sims))\n\n  P0 &lt;- 1000\n  P1_kde &lt;- P0 * (1 + sim_returns)\n\n  print(summarize_sim(P1_kde, initial_value = P0))\n\n  hist(sim_returns, breaks = 50,\n       main = \"Simulated Annual Returns (KDE)\",\n       xlab = \"Return\")\n\n  hist(P1_kde, breaks = 50,\n       main = \"One-Year Final Value Distribution (KDE returns)\",\n       xlab = \"Final Value\")\n  abline(v = P0, lwd = 2)\n}\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1099.112           1132.711           0.2419\n  55% Return Level 95% Return Level\n1        0.1526916         0.338603",
+    "text": "6.3 Fit a KDE and simulate new returns\n\n\nShow code\nif (have_quantmod && have_ks) {\n  bandwidth &lt;- 0.07  # simple starting choice\n\n  fhat &lt;- kde(x = hist_returns, h = bandwidth)\n\n  n_sims &lt;- 10000\n  sim_returns &lt;- as.numeric(rkde(fhat = fhat, n = n_sims))\n\n  P0 &lt;- 1000\n  P1_kde &lt;- P0 * (1 + sim_returns)\n\n  print(summarize_sim(P1_kde, initial_value = P0))\n\n  hist(sim_returns, breaks = 50,\n       main = \"Simulated Annual Returns (KDE)\",\n       xlab = \"Return\")\n\n  hist(P1_kde, breaks = 50,\n       main = \"One-Year Final Value Distribution (KDE returns)\",\n       xlab = \"Final Value\")\n  abline(v = P0, lwd = 2)\n}\n\n\n  Initial Value Mean Final Value Median Final Value Prob(Lose Money)\n1          1000         1098.311           1132.638           0.2468\n  55% Return Level 95% Return Level\n1        0.1524755         0.338603",
     "crumbs": [
       "Home",
       "<span class='chapter-number'>4</span>  <span class='chapter-title'>Core Concepts in Simulation (R)</span>"
@@ -668,6 +668,446 @@
     "crumbs": [
       "Home",
       "<span class='chapter-number'>6</span>  <span class='chapter-title'>Simulation for Theory Understanding & Model Validation (R)</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html",
+    "href": "investment_case_study_python.html",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "",
+    "text": "7.1 Overview\nThis case study walks through a full capital budgeting example in Python.\nWe will walk through:\nThe business setting is this: GreenFleet Logistics is deciding whether to invest in an electric vehicle fleet expansion.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#overview",
+    "href": "investment_case_study_python.html#overview",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "",
+    "text": "Building a base-case NPV model\nRunning a Monte Carlo simulation\nCalculating VaR and CVaR\nComputing a simple RAROC-style measure\nComparing bear, base, and bull scenarios\nMaking a final investment recommendation",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#learning-goals",
+    "href": "investment_case_study_python.html#learning-goals",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.2 Learning Goals",
+    "text": "7.2 Learning Goals\nBy the end of this case, you should be able to:\n\nBuild a multi-year discounted cash flow model in Python\nExplain the difference between deterministic and simulated NPV\nInterpret percentiles of an NPV distribution\nExplain VaR and CVaR in plain business terms\nSee how risk-adjusted return measures can support capital allocation decisions",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#load-packages",
+    "href": "investment_case_study_python.html#load-packages",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.3 Load Packages",
+    "text": "7.3 Load Packages\n\n\nShow code\nimport numpy as np\nimport pandas as pd\nimport matplotlib.pyplot as plt\nfrom matplotlib.ticker import FuncFormatter\n\nnp.random.seed(42)\npd.set_option(\"display.float_format\", lambda x: f\"{x:,.2f}\")\n\n\ndef dollar0(x):\n    return f\"${x:,.0f}\"\n\n\ndef dollarM(x, pos=None):\n    return f\"${x/1_000_000:,.1f}M\"\n\n\ndef pct1(x):\n    return f\"{100*x:.1f}%\"",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#business-context",
+    "href": "investment_case_study_python.html#business-context",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.4 Business Context",
+    "text": "7.4 Business Context\nGreenFleet currently operates diesel trucks. Management is considering replacing the fleet with electric vehicles. The decision will be judged using both value creation and risk control.\nThe board wants:\n\na positive NPV at a 10% discount rate\na 95% VaR loss below $2 million",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#base-case-assumptions",
+    "href": "investment_case_study_python.html#base-case-assumptions",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.5 Base-Case Assumptions",
+    "text": "7.5 Base-Case Assumptions\n\n\nShow code\nassumptions_tbl = pd.DataFrame({\n    \"Parameter\": [\n        \"Initial investment\",\n        \"Fleet size\",\n        \"Useful life\",\n        \"Discount rate (WACC)\",\n        \"Annual fuel savings\",\n        \"Annual maintenance savings\",\n        \"Annual carbon credit revenue\",\n        \"Annual productivity gain\",\n        \"Annual EV operating costs\",\n        \"Residual value in Year 5\",\n        \"Corporate tax rate\",\n        \"Inflation rate\"\n    ],\n    \"Value\": [\n        \"$8,500,000\",\n        \"60 trucks\",\n        \"5 years\",\n        \"10.0%\",\n        \"$2,160,000\",\n        \"$720,000\",\n        \"$340,000\",\n        \"$240,000\",\n        \"-$510,000\",\n        \"$1,800,000\",\n        \"28%\",\n        \"2.5%\"\n    ]\n})\n\nassumptions_tbl\n\n\n\n\n\n\n\n\n\nParameter\nValue\n\n\n\n\n0\nInitial investment\n$8,500,000\n\n\n1\nFleet size\n60 trucks\n\n\n2\nUseful life\n5 years\n\n\n3\nDiscount rate (WACC)\n10.0%\n\n\n4\nAnnual fuel savings\n$2,160,000\n\n\n5\nAnnual maintenance savings\n$720,000\n\n\n6\nAnnual carbon credit revenue\n$340,000\n\n\n7\nAnnual productivity gain\n$240,000\n\n\n8\nAnnual EV operating costs\n-$510,000\n\n\n9\nResidual value in Year 5\n$1,800,000\n\n\n10\nCorporate tax rate\n28%\n\n\n11\nInflation rate\n2.5%",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#why-we-start-with-a-base-case",
+    "href": "investment_case_study_python.html#why-we-start-with-a-base-case",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.6 Why We Start with a Base Case",
+    "text": "7.6 Why We Start with a Base Case\nA base-case NPV model gives us a clean benchmark. It assumes one best estimate for each input. That is useful, but it does not tell us how much uncertainty surrounds the decision.\nSo we start with a deterministic model first, then later move into simulation.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#base-case-npv-model",
+    "href": "investment_case_study_python.html#base-case-npv-model",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.7 Base-Case NPV Model",
+    "text": "7.7 Base-Case NPV Model\n\n\nShow code\nCAPEX = 8_500_000\nWACC = 0.10\nTAX_RATE = 0.28\nSALVAGE = 1_800_000\nLIFE = 5\nINFLATION = 0.025\n\nfuel_savings = 2_160_000\nmaint_savings = 720_000\ncarbon_revenue = 340_000\nproductivity = 240_000\nev_opex = -510_000\n\n\n\n7.7.1 Build the Year-by-Year Cash Flows\n\n\nShow code\nyears = np.arange(1, LIFE + 1)\n\ncashflow_tbl = pd.DataFrame({\"Year\": years})\ncashflow_tbl[\"inflation_factor\"] = (1 + INFLATION) ** (cashflow_tbl[\"Year\"] - 1)\ncashflow_tbl[\"fuel_savings\"] = fuel_savings * cashflow_tbl[\"inflation_factor\"]\ncashflow_tbl[\"maint_savings\"] = maint_savings * cashflow_tbl[\"inflation_factor\"]\ncashflow_tbl[\"carbon_revenue\"] = carbon_revenue * cashflow_tbl[\"inflation_factor\"]\ncashflow_tbl[\"productivity\"] = productivity * cashflow_tbl[\"inflation_factor\"]\ncashflow_tbl[\"ev_opex\"] = ev_opex * cashflow_tbl[\"inflation_factor\"]\ncashflow_tbl[\"ebt\"] = (\n    cashflow_tbl[\"fuel_savings\"]\n    + cashflow_tbl[\"maint_savings\"]\n    + cashflow_tbl[\"carbon_revenue\"]\n    + cashflow_tbl[\"productivity\"]\n    + cashflow_tbl[\"ev_opex\"]\n)\ncashflow_tbl[\"tax\"] = cashflow_tbl[\"ebt\"] * TAX_RATE\ncashflow_tbl[\"nopat\"] = cashflow_tbl[\"ebt\"] - cashflow_tbl[\"tax\"]\ncashflow_tbl[\"salvage\"] = np.where(cashflow_tbl[\"Year\"] == LIFE, SALVAGE, 0)\ncashflow_tbl[\"net_cash_flow\"] = cashflow_tbl[\"nopat\"] + cashflow_tbl[\"salvage\"]\ncashflow_tbl[\"discount_factor\"] = 1 / (1 + WACC) ** cashflow_tbl[\"Year\"]\ncashflow_tbl[\"pv\"] = cashflow_tbl[\"net_cash_flow\"] * cashflow_tbl[\"discount_factor\"]\n\ndisplay_tbl = cashflow_tbl[[\n    \"Year\", \"fuel_savings\", \"maint_savings\", \"carbon_revenue\",\n    \"productivity\", \"ev_opex\", \"net_cash_flow\", \"pv\"\n]].copy()\n\ndisplay_tbl.columns = [\n    \"Year\", \"Fuel Savings\", \"Maintenance Savings\", \"Carbon Revenue\",\n    \"Productivity\", \"EV OpEx\", \"Net Cash Flow\", \"PV\"\n]\n\nfor col in display_tbl.columns[1:]:\n    display_tbl[col] = display_tbl[col].map(dollar0)\n\ndisplay_tbl\n\n\n\n\n\n\n\n\n\nYear\nFuel Savings\nMaintenance Savings\nCarbon Revenue\nProductivity\nEV OpEx\nNet Cash Flow\nPV\n\n\n\n\n0\n1\n$2,160,000\n$720,000\n$340,000\n$240,000\n$-510,000\n$2,124,000\n$1,930,909\n\n\n1\n2\n$2,214,000\n$738,000\n$348,500\n$246,000\n$-522,750\n$2,177,100\n$1,799,256\n\n\n2\n3\n$2,269,350\n$756,450\n$357,212\n$252,150\n$-535,819\n$2,231,528\n$1,676,580\n\n\n3\n4\n$2,326,084\n$775,361\n$366,143\n$258,454\n$-549,214\n$2,287,316\n$1,562,267\n\n\n4\n5\n$2,384,236\n$794,745\n$375,296\n$264,915\n$-562,945\n$4,144,499\n$2,573,408\n\n\n\n\n\n\n\n\n\n7.7.2 Compute NPV, IRR, and Payback\n\n\nShow code\nnpv_base = cashflow_tbl[\"pv\"].sum() - CAPEX\nirr_cfs = np.array([-CAPEX] + cashflow_tbl[\"net_cash_flow\"].tolist())\nirr = np.irr(irr_cfs) if hasattr(np, \"irr\") else None\n\nif irr is None:\n    # fallback for environments where np.irr is unavailable\n    def npv_function(r, cashflows):\n        periods = np.arange(len(cashflows))\n        return np.sum(cashflows / (1 + r) ** periods)\n\n    low, high = 0.001, 5.0\n    for _ in range(200):\n        mid = (low + high) / 2\n        if npv_function(low, irr_cfs) * npv_function(mid, irr_cfs) &lt;= 0:\n            high = mid\n        else:\n            low = mid\n    irr = (low + high) / 2\n\ncumulative_cf = cashflow_tbl[\"net_cash_flow\"].cumsum()\npayback_candidates = cashflow_tbl.loc[cumulative_cf &gt;= CAPEX, \"Year\"]\npayback_year = int(payback_candidates.iloc[0]) if len(payback_candidates) &gt; 0 else None\n\nbase_summary = pd.DataFrame({\n    \"Metric\": [\n        \"Initial investment\",\n        \"Total PV of cash flows\",\n        \"NPV\",\n        \"IRR\",\n        \"Payback period\",\n        \"Discount rate\"\n    ],\n    \"Value\": [\n        dollar0(CAPEX),\n        dollar0(cashflow_tbl[\"pv\"].sum()),\n        dollar0(npv_base),\n        pct1(irr),\n        f\"{payback_year} years\" if payback_year is not None else \"Not recovered\",\n        pct1(WACC)\n    ]\n})\n\nbase_summary\n\n\n\n\n\n\n\n\n\nMetric\nValue\n\n\n\n\n0\nInitial investment\n$8,500,000\n\n\n1\nTotal PV of cash flows\n$9,542,420\n\n\n2\nNPV\n$1,042,420\n\n\n3\nIRR\n14.2%\n\n\n4\nPayback period\n4 years\n\n\n5\nDiscount rate\n10.0%\n\n\n\n\n\n\n\n\n\n7.7.3 Visualize Net Cash Flow and Present Value\n\n\nShow code\nplot_tbl = cashflow_tbl[[\"Year\", \"net_cash_flow\", \"pv\"]].copy()\n\nx = np.arange(len(plot_tbl))\nwidth = 0.35\n\nfig, ax = plt.subplots(figsize=(10, 6))\nax.bar(x - width/2, plot_tbl[\"net_cash_flow\"], width, label=\"Net Cash Flow\")\nax.bar(x + width/2, plot_tbl[\"pv\"], width, label=\"Present Value\")\nax.set_xticks(x)\nax.set_xticklabels(plot_tbl[\"Year\"])\nax.set_xlabel(\"Year\")\nax.set_ylabel(\"Dollar Value\")\nax.set_title(\"Base-Case Annual Cash Flow vs Present Value\")\nax.yaxis.set_major_formatter(FuncFormatter(dollarM))\nax.legend()\nplt.show()\n\n\n\n\n\n\n\n\nFigure 7.1",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#interpreting-the-base-case",
+    "href": "investment_case_study_python.html#interpreting-the-base-case",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.8 Interpreting the Base Case",
+    "text": "7.8 Interpreting the Base Case\nAt this point we have a single NPV estimate. That is helpful, but it still treats all inputs as if they are known with certainty.\nThat is rarely realistic.\nFuel savings can vary. Carbon-credit revenue can vary. Operating costs can vary. Even the discount rate can vary.\nThat is why we next use Monte Carlo simulation.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#monte-carlo-simulation",
+    "href": "investment_case_study_python.html#monte-carlo-simulation",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.9 Monte Carlo Simulation",
+    "text": "7.9 Monte Carlo Simulation\nIn the simulation, we allow key inputs to change across many scenarios. Each simulation produces one NPV. Taken together, those NPVs form a distribution of possible outcomes.\n\n7.9.1 Simulation Assumptions\n\n\nShow code\nsim_assumptions = pd.DataFrame({\n    \"Variable\": [\n        \"Annual fuel savings\",\n        \"Annual maintenance savings\",\n        \"Annual carbon revenue\",\n        \"Annual productivity gain\",\n        \"Annual EV operating costs\",\n        \"Residual value\",\n        \"Discount rate\"\n    ],\n    \"Distribution\": [\n        \"Normal(mean = 2,160,000; sd = 270,000)\",\n        \"Normal(mean = 720,000; sd = 90,000)\",\n        \"Lognormal around 340,000 with positive skew\",\n        \"Normal(mean = 240,000; sd = 65,000)\",\n        \"Normal(mean = -510,000; sd = 75,000)\",\n        \"Normal(mean = 1,800,000; sd = 380,000)\",\n        \"Normal(mean = 10%; sd = 1.5%)\"\n    ]\n})\n\nsim_assumptions\n\n\n\n\n\n\n\n\n\nVariable\nDistribution\n\n\n\n\n0\nAnnual fuel savings\nNormal(mean = 2,160,000; sd = 270,000)\n\n\n1\nAnnual maintenance savings\nNormal(mean = 720,000; sd = 90,000)\n\n\n2\nAnnual carbon revenue\nLognormal around 340,000 with positive skew\n\n\n3\nAnnual productivity gain\nNormal(mean = 240,000; sd = 65,000)\n\n\n4\nAnnual EV operating costs\nNormal(mean = -510,000; sd = 75,000)\n\n\n5\nResidual value\nNormal(mean = 1,800,000; sd = 380,000)\n\n\n6\nDiscount rate\nNormal(mean = 10%; sd = 1.5%)\n\n\n\n\n\n\n\n\n\n7.9.2 Run 50,000 Simulations\n\n\nShow code\nN_SIMS = 50_000\n\nsim_fuel = np.random.normal(loc=2_160_000, scale=270_000, size=N_SIMS)\nsim_maint = np.random.normal(loc=720_000, scale=90_000, size=N_SIMS)\nsim_prod = np.random.normal(loc=240_000, scale=65_000, size=N_SIMS)\nsim_opex = np.random.normal(loc=-510_000, scale=75_000, size=N_SIMS)\nsim_salv = np.random.normal(loc=1_800_000, scale=380_000, size=N_SIMS)\nsim_wacc = np.clip(np.random.normal(loc=0.10, scale=0.015, size=N_SIMS), 0.03, 0.25)\n\n# Lognormal carbon revenue with positive skew\ncarbon_mean_target = 340_000\ncarbon_sd_target = 120_000\nsigma2_log = np.log(1 + (carbon_sd_target**2 / carbon_mean_target**2))\nmu_log = np.log(carbon_mean_target) - 0.5 * sigma2_log\nsigma_log = np.sqrt(sigma2_log)\nsim_carbon = np.random.lognormal(mean=mu_log, sigma=sigma_log, size=N_SIMS)\n\nsim_npv = np.full(N_SIMS, -CAPEX, dtype=float)\n\nfor t in range(1, LIFE + 1):\n    infl = (1 + INFLATION) ** (t - 1)\n    ebt = (sim_fuel + sim_maint + sim_carbon + sim_prod + sim_opex) * infl\n    nopat = ebt * (1 - TAX_RATE)\n    cf_t = nopat + np.where(t == LIFE, sim_salv, 0)\n    pv_t = cf_t / (1 + sim_wacc) ** t\n    sim_npv += pv_t\n\n\n\n\n7.9.3 Summarize the Simulation Results\n\n\nShow code\nnpv_mean = sim_npv.mean()\nnpv_median = np.median(sim_npv)\nnpv_sd = sim_npv.std(ddof=1)\nnpv_p5 = np.quantile(sim_npv, 0.05)\nnpv_p25 = np.quantile(sim_npv, 0.25)\nnpv_p75 = np.quantile(sim_npv, 0.75)\nnpv_p95 = np.quantile(sim_npv, 0.95)\nprob_pos = np.mean(sim_npv &gt; 0)\nprob_neg = np.mean(sim_npv &lt; 0)\n\nmc_summary = pd.DataFrame({\n    \"Metric\": [\n        \"Mean NPV\",\n        \"Median NPV\",\n        \"Standard deviation\",\n        \"5th percentile\",\n        \"25th percentile\",\n        \"75th percentile\",\n        \"95th percentile\",\n        \"P(NPV &gt; 0)\",\n        \"P(NPV &lt; 0)\"\n    ],\n    \"Value\": [\n        dollar0(npv_mean),\n        dollar0(npv_median),\n        dollar0(npv_sd),\n        dollar0(npv_p5),\n        dollar0(npv_p25),\n        dollar0(npv_p75),\n        dollar0(npv_p95),\n        pct1(prob_pos),\n        pct1(prob_neg)\n    ]\n})\n\nmc_summary\n\n\n\n\n\n\n\n\n\nMetric\nValue\n\n\n\n\n0\nMean NPV\n$1,053,761\n\n\n1\nMedian NPV\n$1,036,707\n\n\n2\nStandard deviation\n$1,042,802\n\n\n3\n5th percentile\n$-626,203\n\n\n4\n25th percentile\n$344,398\n\n\n5\n75th percentile\n$1,749,046\n\n\n6\n95th percentile\n$2,791,327\n\n\n7\nP(NPV &gt; 0)\n84.4%\n\n\n8\nP(NPV &lt; 0)\n15.6%\n\n\n\n\n\n\n\n\n\n7.9.4 Plot the NPV Distribution\n\n\nShow code\nfig, ax = plt.subplots(figsize=(10, 6))\nax.hist(sim_npv, bins=100)\nax.axvline(0, linestyle=\"--\", linewidth=1)\nax.axvline(npv_mean, linestyle=\"-\", linewidth=1)\nax.axvline(npv_p5, linestyle=\":\", linewidth=1)\nax.xaxis.set_major_formatter(FuncFormatter(dollarM))\nax.set_title(\"Distribution of Simulated NPVs\")\nax.set_xlabel(\"NPV\")\nax.set_ylabel(\"Count\")\nplt.show()\n\n\n\n\n\n\n\n\nFigure 7.2",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#what-the-simulation-adds",
+    "href": "investment_case_study_python.html#what-the-simulation-adds",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.10 What the Simulation Adds",
+    "text": "7.10 What the Simulation Adds\nThe base case gave us one estimate. The simulation gives us a distribution.\nThat means we can now answer questions such as:\n\nHow often does the project create value?\nHow bad are the downside cases?\nIs the downside within management’s tolerance?\n\nThose questions lead naturally into VaR and CVaR.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#var-and-cvar",
+    "href": "investment_case_study_python.html#var-and-cvar",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.11 VaR and CVaR",
+    "text": "7.11 VaR and CVaR\n\n7.11.1 Plain-English Meaning\n\nVaR (Value at Risk) asks: “At a given confidence level, how bad could things get before we move into the worst tail of outcomes?”\nCVaR (Conditional Value at Risk) asks: “Once we are in that worst tail, what is the average outcome there?”\n\nCVaR is often more informative because it looks beyond the cutoff and averages the true tail outcomes.\n\n\n7.11.2 Compute VaR and CVaR\n\n\nShow code\nconfidence_levels = [0.90, 0.95, 0.99]\nrisk_rows = []\n\nfor conf in confidence_levels:\n    alpha = 1 - conf\n    var_threshold = np.quantile(sim_npv, alpha)\n    cvar_threshold = sim_npv[sim_npv &lt;= var_threshold].mean()\n    risk_rows.append({\n        \"Confidence\": pct1(conf),\n        \"Tail Probability\": pct1(alpha),\n        \"VaR Threshold (NPV)\": dollar0(var_threshold),\n        \"VaR Loss vs Mean\": dollar0(npv_mean - var_threshold),\n        \"CVaR (Average Tail NPV)\": dollar0(cvar_threshold),\n        \"CVaR Loss vs Mean\": dollar0(npv_mean - cvar_threshold)\n    })\n\nrisk_tbl = pd.DataFrame(risk_rows)\nrisk_tbl\n\n\n\n\n\n\n\n\n\nConfidence\nTail Probability\nVaR Threshold (NPV)\nVaR Loss vs Mean\nCVaR (Average Tail NPV)\nCVaR Loss vs Mean\n\n\n\n\n0\n90.0%\n10.0%\n$-266,307\n$1,320,069\n$-730,722\n$1,784,483\n\n\n1\n95.0%\n5.0%\n$-626,203\n$1,679,964\n$-1,029,757\n$2,083,518\n\n\n2\n99.0%\n1.0%\n$-1,276,845\n$2,330,606\n$-1,614,987\n$2,668,749\n\n\n\n\n\n\n\n\n\n7.11.3 Visualize the 95% VaR and CVaR\n\n\nShow code\nvar_95 = np.quantile(sim_npv, 0.05)\ncvar_95 = sim_npv[sim_npv &lt;= var_95].mean()\n\nfig, ax = plt.subplots(figsize=(10, 6))\nax.hist(sim_npv, bins=100, density=True, alpha=0.7)\nax.axvline(var_95, linestyle=\"--\", linewidth=1.1)\nax.axvline(cvar_95, linestyle=\"-.\", linewidth=1.1)\nax.axvline(0, linestyle=\":\", linewidth=1)\nax.xaxis.set_major_formatter(FuncFormatter(dollarM))\nax.set_title(\"NPV Distribution with 95% VaR and CVaR\")\nax.set_xlabel(\"NPV\")\nax.set_ylabel(\"Density\")\nplt.show()\n\n\n\n\n\n\n\n\nFigure 7.3",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#sensitivity-analysis",
+    "href": "investment_case_study_python.html#sensitivity-analysis",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.12 Sensitivity Analysis",
+    "text": "7.12 Sensitivity Analysis\nA simulation shows the distribution of outcomes, but managers also want to know which assumptions matter the most.\nBelow we do a simple tornado-style sensitivity analysis using plus/minus one standard deviation around each major input.\n\n\nShow code\ndef compute_npv_scalar(fuel, maint, carbon, prod, opex, salv, wacc):\n    npv = -CAPEX\n    for t in range(1, LIFE + 1):\n        infl = (1 + INFLATION) ** (t - 1)\n        ebt = (fuel + maint + carbon + prod + opex) * infl\n        nopat = ebt * (1 - TAX_RATE)\n        cf_t = nopat + (salv if t == LIFE else 0)\n        npv += cf_t / (1 + wacc) ** t\n    return npv\n\nbase_scalar = compute_npv_scalar(\n    fuel=2_160_000,\n    maint=720_000,\n    carbon=340_000,\n    prod=240_000,\n    opex=-510_000,\n    salv=1_800_000,\n    wacc=0.10\n)\n\nsens_inputs = pd.DataFrame({\n    \"Parameter\": [\n        \"Fuel Savings\",\n        \"Maintenance Savings\",\n        \"Carbon Revenue\",\n        \"Productivity Gain\",\n        \"EV Operating Costs\",\n        \"Salvage Value\",\n        \"Discount Rate\"\n    ],\n    \"base\": [2_160_000, 720_000, 340_000, 240_000, -510_000, 1_800_000, 0.10],\n    \"sd\": [270_000, 90_000, 120_000, 65_000, 75_000, 380_000, 0.015],\n    \"key\": [\"fuel\", \"maint\", \"carbon\", \"prod\", \"opex\", \"salv\", \"wacc\"]\n})\n\nbase_params = {\n    \"fuel\": 2_160_000,\n    \"maint\": 720_000,\n    \"carbon\": 340_000,\n    \"prod\": 240_000,\n    \"opex\": -510_000,\n    \"salv\": 1_800_000,\n    \"wacc\": 0.10\n}\n\nsensitivity_rows = []\nfor _, row in sens_inputs.iterrows():\n    params_low = base_params.copy()\n    params_high = base_params.copy()\n    params_low[row[\"key\"]] = row[\"base\"] - row[\"sd\"]\n    params_high[row[\"key\"]] = row[\"base\"] + row[\"sd\"]\n\n    low_npv = compute_npv_scalar(**params_low)\n    high_npv = compute_npv_scalar(**params_high)\n\n    sensitivity_rows.append({\n        \"Parameter\": row[\"Parameter\"],\n        \"low_npv\": low_npv,\n        \"high_npv\": high_npv,\n        \"range\": abs(high_npv - low_npv)\n    })\n\nsensitivity_tbl = pd.DataFrame(sensitivity_rows).sort_values(\"range\")\nsensitivity_tbl\n\n\n\n\n\n\n\n\n\nParameter\nlow_npv\nhigh_npv\nrange\n\n\n\n\n3\nProductivity Gain\n856,789.52\n1,228,050.20\n371,260.68\n\n\n4\nEV Operating Costs\n828,231.01\n1,256,608.71\n428,377.70\n\n\n5\nSalvage Value\n806,469.76\n1,278,369.96\n471,900.21\n\n\n1\nMaintenance Savings\n785,393.24\n1,299,446.48\n514,053.24\n\n\n2\nCarbon Revenue\n699,717.70\n1,385,122.02\n685,404.32\n\n\n6\nDiscount Rate\n1,460,781.74\n650,709.27\n810,072.46\n\n\n0\nFuel Savings\n271,340.00\n1,813,499.73\n1,542,159.73\n\n\n\n\n\n\n\n\n\nShow code\nfig, ax = plt.subplots(figsize=(10, 6))\nparams = sensitivity_tbl[\"Parameter\"]\ny = np.arange(len(params))\n\nfor i, (_, row) in enumerate(sensitivity_tbl.iterrows()):\n    ax.hlines(y=i, xmin=row[\"low_npv\"], xmax=row[\"high_npv\"], linewidth=6)\n\nax.axvline(base_scalar, linestyle=\"--\", linewidth=1)\nax.set_yticks(y)\nax.set_yticklabels(params)\nax.xaxis.set_major_formatter(FuncFormatter(dollarM))\nax.set_title(\"Sensitivity of NPV to Key Inputs\")\nax.set_xlabel(\"NPV\")\nax.set_ylabel(\"\")\nplt.show()\n\n\n\n\n\n\n\n\nFigure 7.4",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#raroc-style-analysis",
+    "href": "investment_case_study_python.html#raroc-style-analysis",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.13 RAROC-Style Analysis",
+    "text": "7.13 RAROC-Style Analysis\nRAROC stands for Risk-Adjusted Return on Capital. There are many ways organizations implement it. In this case, we use a simplified classroom version.\nThe idea is:\n\nestimate the expected value created\nestimate how much economic capital is needed to support the downside risk\ncompare the resulting risk-adjusted return to a hurdle rate\n\n\n\nShow code\nRISK_FREE = 0.04\nHURDLE = 0.12\n\nvar_99 = np.quantile(sim_npv, 0.01)\nec_var = max(0, npv_mean - var_99)\n\nvar_975 = np.quantile(sim_npv, 0.025)\ncvar_975 = sim_npv[sim_npv &lt;= var_975].mean()\nec_cvar = max(0, npv_mean - cvar_975)\n\nannual_risk_adj_revenue = npv_mean / LIFE\n\nraroc_var = (annual_risk_adj_revenue + ec_var * RISK_FREE) / ec_var\nraroc_cvar = (annual_risk_adj_revenue + ec_cvar * RISK_FREE) / ec_cvar\n\nraroc_tbl = pd.DataFrame({\n    \"Metric\": [\n        \"Expected NPV\",\n        \"Annualized expected value proxy\",\n        \"Economic capital (VaR-based)\",\n        \"Economic capital (CVaR-based)\",\n        \"RAROC using VaR capital\",\n        \"RAROC using CVaR capital\",\n        \"Hurdle rate\"\n    ],\n    \"Value\": [\n        dollar0(npv_mean),\n        dollar0(annual_risk_adj_revenue),\n        dollar0(ec_var),\n        dollar0(ec_cvar),\n        pct1(raroc_var),\n        pct1(raroc_cvar),\n        pct1(HURDLE)\n    ]\n})\n\nraroc_tbl\n\n\n\n\n\n\n\n\n\nMetric\nValue\n\n\n\n\n0\nExpected NPV\n$1,053,761\n\n\n1\nAnnualized expected value proxy\n$210,752\n\n\n2\nEconomic capital (VaR-based)\n$2,330,606\n\n\n3\nEconomic capital (CVaR-based)\n$2,346,711\n\n\n4\nRAROC using VaR capital\n13.0%\n\n\n5\nRAROC using CVaR capital\n13.0%\n\n\n6\nHurdle rate\n12.0%",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#scenario-analysis",
+    "href": "investment_case_study_python.html#scenario-analysis",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.14 Scenario Analysis",
+    "text": "7.14 Scenario Analysis\nBesides simulation, managers often want named scenarios they can discuss in meetings.\nHere we build three explicit cases:\n\nBear case: weaker savings, higher costs, higher discount rate\nBase case: original assumptions\nBull case: stronger savings, lower costs, lower discount rate\n\n\n\nShow code\nscenario_tbl = pd.DataFrame({\n    \"Scenario\": [\"Bear Case\", \"Base Case\", \"Bull Case\"],\n    \"fuel\": [1_400_000, 2_160_000, 2_700_000],\n    \"maint\": [550_000, 720_000, 900_000],\n    \"carbon\": [180_000, 340_000, 520_000],\n    \"prod\": [150_000, 240_000, 340_000],\n    \"opex\": [-620_000, -510_000, -400_000],\n    \"salv\": [1_100_000, 1_800_000, 2_400_000],\n    \"wacc\": [0.13, 0.10, 0.08]\n})\n\nscenario_tbl[\"NPV\"] = scenario_tbl.apply(\n    lambda row: compute_npv_scalar(\n        row[\"fuel\"], row[\"maint\"], row[\"carbon\"], row[\"prod\"],\n        row[\"opex\"], row[\"salv\"], row[\"wacc\"]\n    ),\n    axis=1\n)\n\nscenario_display = scenario_tbl[[\"Scenario\", \"NPV\"]].copy()\nscenario_display[\"NPV\"] = scenario_display[\"NPV\"].map(dollar0)\nscenario_display\n\n\n\n\n\n\n\n\n\nScenario\nNPV\n\n\n\n\n0\nBear Case\n$-3,510,127\n\n\n1\nBase Case\n$1,042,420\n\n\n2\nBull Case\n$5,356,765\n\n\n\n\n\n\n\n\n\nShow code\nfig, ax = plt.subplots(figsize=(10, 6))\nax.bar(scenario_tbl[\"Scenario\"], scenario_tbl[\"NPV\"])\nax.axhline(0, linestyle=\"--\")\nax.yaxis.set_major_formatter(FuncFormatter(dollarM))\nax.set_title(\"Bear, Base, and Bull Scenario NPVs\")\nax.set_xlabel(\"\")\nax.set_ylabel(\"NPV\")\nplt.show()\n\n\n\n\n\n\n\n\nFigure 7.5",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#final-decision-scorecard",
+    "href": "investment_case_study_python.html#final-decision-scorecard",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.15 Final Decision Scorecard",
+    "text": "7.15 Final Decision Scorecard\n\n\nShow code\nBOARD_THRESHOLD = 2_000_000\nvar_loss_95 = npv_mean - var_95\ncvar_loss_95 = npv_mean - cvar_95\n\nscorecard_tbl = pd.DataFrame({\n    \"Metric\": [\n        \"Base-case NPV\",\n        \"Mean simulated NPV\",\n        \"Probability NPV &gt; 0\",\n        \"IRR\",\n        \"95% VaR loss vs mean\",\n        \"95% CVaR loss vs mean\",\n        \"Board VaR threshold\",\n        \"RAROC (CVaR-based)\",\n        \"Hurdle rate\"\n    ],\n    \"Value\": [\n        dollar0(npv_base),\n        dollar0(npv_mean),\n        pct1(prob_pos),\n        pct1(irr),\n        dollar0(var_loss_95),\n        dollar0(cvar_loss_95),\n        dollar0(BOARD_THRESHOLD),\n        pct1(raroc_cvar),\n        pct1(HURDLE)\n    ]\n})\n\nscorecard_tbl\n\n\n\n\n\n\n\n\n\nMetric\nValue\n\n\n\n\n0\nBase-case NPV\n$1,042,420\n\n\n1\nMean simulated NPV\n$1,053,761\n\n\n2\nProbability NPV &gt; 0\n84.4%\n\n\n3\nIRR\n14.2%\n\n\n4\n95% VaR loss vs mean\n$1,679,964\n\n\n5\n95% CVaR loss vs mean\n$2,083,518\n\n\n6\nBoard VaR threshold\n$2,000,000\n\n\n7\nRAROC (CVaR-based)\n13.0%\n\n\n8\nHurdle rate\n12.0%",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#recommendation",
+    "href": "investment_case_study_python.html#recommendation",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.16 Recommendation",
+    "text": "7.16 Recommendation\n\n\nShow code\nall_pass = all([\n    npv_base &gt; 0,\n    npv_mean &gt; 0,\n    prob_pos &gt; 0.50,\n    irr &gt; WACC,\n    var_loss_95 &lt; BOARD_THRESHOLD,\n    raroc_cvar &gt; HURDLE\n])\n\nif all_pass:\n    print(\"Recommendation: INVEST\\n\")\nelse:\n    print(\"Recommendation: REJECT or REQUIRE FURTHER REVIEW\\n\")\n\nprint(\"Why?\")\nprint(\"- The base-case NPV is positive.\")\nprint(\"- The average simulated NPV is positive.\")\nprint(\"- The probability of a positive NPV is above 50%.\")\nprint(\"- IRR exceeds the discount rate.\")\nprint(\"- The 95% VaR loss is compared against the board threshold.\")\nprint(\"- The simplified RAROC exceeds the hurdle rate.\")\n\n\nRecommendation: INVEST\n\nWhy?\n- The base-case NPV is positive.\n- The average simulated NPV is positive.\n- The probability of a positive NPV is above 50%.\n- IRR exceeds the discount rate.\n- The 95% VaR loss is compared against the board threshold.\n- The simplified RAROC exceeds the hurdle rate.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#key-takeaways",
+    "href": "investment_case_study_python.html#key-takeaways",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.17 Key Takeaways",
+    "text": "7.17 Key Takeaways\n\nNPV is the starting point, not the ending point. A single NPV is useful, but it hides uncertainty.\nMonte Carlo simulation turns one estimate into a distribution. That lets us talk about probability, downside, and tail risk.\nVaR and CVaR are not the same. VaR gives a cutoff; CVaR gives the average severity beyond that cutoff.\nRAROC adds a capital-efficiency lens. It helps connect return to the capital needed to support risk.\nScenario analysis is still valuable. Even with simulation, named scenarios help decision-makers discuss what could go right or wrong.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#appendix-full-notes-on-the-logic",
+    "href": "investment_case_study_python.html#appendix-full-notes-on-the-logic",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.18 Appendix: Full Notes on the Logic",
+    "text": "7.18 Appendix: Full Notes on the Logic\n\n7.18.1 NPV Logic\nFor each year, we:\n\nestimate operating benefits and costs\ncompute earnings before tax\napply taxes\nadd any residual value in the final year\ndiscount the resulting cash flow back to today\n\nThen we subtract the initial investment.\n\n\n7.18.2 Simulation Logic\nFor each simulation, we:\n\ndraw uncertain inputs from probability distributions\nrebuild the 5-year cash flows\ndiscount those cash flows\nstore the resulting NPV\n\nAfter many runs, we summarize the distribution.\n\n\n7.18.3 VaR and CVaR Logic\nAt the 95% level:\n\nVaR is the 5th percentile NPV\nCVaR is the average NPV among all observations at or below that 5th percentile\n\nThat is why CVaR is usually more conservative.\n\n\n7.18.4 RAROC Logic in This File\nThis file uses a simplified educational version of RAROC. In real organizations, the exact formula can differ. What matters here is the intuition:\n\nmore expected value helps\nmore required economic capital hurts\nhigher risk-adjusted return relative to the hurdle rate supports approval",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_python.html#suggested-extensions",
+    "href": "investment_case_study_python.html#suggested-extensions",
+    "title": "7  Investment Decision Case Study in Python",
+    "section": "7.19 Suggested Extensions",
+    "text": "7.19 Suggested Extensions\nYou could extend this file by adding:\n\ncorrelated simulation inputs using Cholesky decomposition\ndepreciation and tax shields\nfinancing structure and debt effects\ncomparison of multiple competing projects",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>7</span>  <span class='chapter-title'>Investment Decision Case Study in Python</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html",
+    "href": "investment_case_study_R.html",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "",
+    "text": "8.1 Overview\nThis case study recreates the same analysis as the Python version, but in R.\nWe will walk through:\nThe business setting is the same: GreenFleet Logistics is deciding whether to invest in an electric vehicle fleet expansion.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#overview",
+    "href": "investment_case_study_R.html#overview",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "",
+    "text": "Building a base-case NPV model\nRunning a Monte Carlo simulation\nCalculating VaR and CVaR\nComputing a simple RAROC-style measure\nComparing bear, base, and bull scenarios\nMaking a final investment recommendation",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#learning-goals",
+    "href": "investment_case_study_R.html#learning-goals",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.2 Learning Goals",
+    "text": "8.2 Learning Goals\nBy the end of this case, you should be able to:\n\nBuild a multi-year discounted cash flow model in R\nExplain the difference between deterministic and simulated NPV\nInterpret percentiles of an NPV distribution\nExplain VaR and CVaR in plain business terms\nSee how risk-adjusted return measures can support capital allocation decisions",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#load-packages",
+    "href": "investment_case_study_R.html#load-packages",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.3 Load Packages",
+    "text": "8.3 Load Packages\n\n\nShow code\nlibrary(dplyr)\nlibrary(ggplot2)\nlibrary(tidyr)\nlibrary(scales)\nlibrary(knitr)\nlibrary(purrr)\n\nset.seed(42)\n\ndollar0 &lt;- label_dollar(accuracy = 1)\ndollarM &lt;- label_dollar(scale = 1e-6, suffix = \"M\", accuracy = 0.1)\npct1 &lt;- label_percent(accuracy = 0.1)",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#business-context",
+    "href": "investment_case_study_R.html#business-context",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.4 Business Context",
+    "text": "8.4 Business Context\nGreenFleet currently operates diesel trucks. Management is considering replacing the fleet with electric vehicles. The decision will be judged using both value creation and risk control.\nThe board wants:\n\na positive NPV at a 10% discount rate\na 95% VaR loss below $2 million",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#base-case-assumptions",
+    "href": "investment_case_study_R.html#base-case-assumptions",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.5 Base-Case Assumptions",
+    "text": "8.5 Base-Case Assumptions\n\n\nShow code\nassumptions_tbl &lt;- tibble(\n  Parameter = c(\n    \"Initial investment\",\n    \"Fleet size\",\n    \"Useful life\",\n    \"Discount rate (WACC)\",\n    \"Annual fuel savings\",\n    \"Annual maintenance savings\",\n    \"Annual carbon credit revenue\",\n    \"Annual productivity gain\",\n    \"Annual EV operating costs\",\n    \"Residual value in Year 5\",\n    \"Corporate tax rate\",\n    \"Inflation rate\"\n  ),\n  Value = c(\n    \"$8,500,000\",\n    \"60 trucks\",\n    \"5 years\",\n    \"10.0%\",\n    \"$2,160,000\",\n    \"$720,000\",\n    \"$340,000\",\n    \"$240,000\",\n    \"-$510,000\",\n    \"$1,800,000\",\n    \"28%\",\n    \"2.5%\"\n  )\n)\n\nkable(assumptions_tbl, caption = \"Base-case assumptions\")\n\n\n\nBase-case assumptions\n\n\nParameter\nValue\n\n\n\n\nInitial investment\n$8,500,000\n\n\nFleet size\n60 trucks\n\n\nUseful life\n5 years\n\n\nDiscount rate (WACC)\n10.0%\n\n\nAnnual fuel savings\n$2,160,000\n\n\nAnnual maintenance savings\n$720,000\n\n\nAnnual carbon credit revenue\n$340,000\n\n\nAnnual productivity gain\n$240,000\n\n\nAnnual EV operating costs\n-$510,000\n\n\nResidual value in Year 5\n$1,800,000\n\n\nCorporate tax rate\n28%\n\n\nInflation rate\n2.5%",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#why-we-start-with-a-base-case",
+    "href": "investment_case_study_R.html#why-we-start-with-a-base-case",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.6 Why We Start with a Base Case",
+    "text": "8.6 Why We Start with a Base Case\nA base-case NPV model gives us a clean benchmark. It assumes one best estimate for each input. That is useful, but it does not tell us how much uncertainty surrounds the decision.\nSo we start with a deterministic model first, then later move into simulation.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#base-case-npv-model",
+    "href": "investment_case_study_R.html#base-case-npv-model",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.7 Base-Case NPV Model",
+    "text": "8.7 Base-Case NPV Model\n\n\nShow code\nCAPEX     &lt;- 8500000\nWACC      &lt;- 0.10\nTAX_RATE  &lt;- 0.28\nSALVAGE   &lt;- 1800000\nLIFE      &lt;- 5\nINFLATION &lt;- 0.025\n\nfuel_savings   &lt;- 2160000\nmaint_savings  &lt;-  720000\ncarbon_revenue &lt;-  340000\nproductivity   &lt;-  240000\nev_opex        &lt;- -510000\n\n\n\n8.7.1 Build the Year-by-Year Cash Flows\n\n\nShow code\nyears &lt;- 1:LIFE\n\ncashflow_tbl &lt;- tibble(Year = years) %&gt;%\n  mutate(\n    inflation_factor = (1 + INFLATION)^(Year - 1),\n    fuel_savings = fuel_savings * inflation_factor,\n    maint_savings = maint_savings * inflation_factor,\n    carbon_revenue = carbon_revenue * inflation_factor,\n    productivity = productivity * inflation_factor,\n    ev_opex = ev_opex * inflation_factor,\n    ebt = fuel_savings + maint_savings + carbon_revenue + productivity + ev_opex,\n    tax = ebt * TAX_RATE,\n    nopat = ebt - tax,\n    salvage = if_else(Year == LIFE, SALVAGE, 0),\n    net_cash_flow = nopat + salvage,\n    discount_factor = 1 / (1 + WACC)^Year,\n    pv = net_cash_flow * discount_factor\n  )\n\ncashflow_tbl %&gt;%\n  transmute(\n    Year,\n    `Fuel Savings` = dollar0(fuel_savings),\n    `Maintenance Savings` = dollar0(maint_savings),\n    `Carbon Revenue` = dollar0(carbon_revenue),\n    Productivity = dollar0(productivity),\n    `EV OpEx` = dollar0(ev_opex),\n    `Net Cash Flow` = dollar0(net_cash_flow),\n    PV = dollar0(pv)\n  ) %&gt;%\n  kable(caption = \"Base-case annual cash flows\")\n\n\n\nBase-case annual cash flows\n\n\n\n\n\n\n\n\n\n\n\n\nYear\nFuel Savings\nMaintenance Savings\nCarbon Revenue\nProductivity\nEV OpEx\nNet Cash Flow\nPV\n\n\n\n\n1\n$2,160,000\n$720,000\n$340,000\n$240,000\n-$510,000\n$2,124,000\n$1,930,909\n\n\n2\n$2,214,000\n$738,000\n$348,500\n$246,000\n-$522,750\n$2,177,100\n$1,799,256\n\n\n3\n$2,269,350\n$756,450\n$357,212\n$252,150\n-$535,819\n$2,231,528\n$1,676,580\n\n\n4\n$2,326,084\n$775,361\n$366,143\n$258,454\n-$549,214\n$2,287,316\n$1,562,267\n\n\n5\n$2,384,236\n$794,745\n$375,296\n$264,915\n-$562,945\n$4,144,499\n$2,573,408\n\n\n\n\n\n\n\n8.7.2 Compute NPV, IRR, and Payback\n\n\nShow code\nnpv_base &lt;- sum(cashflow_tbl$pv) - CAPEX\nirr_cfs &lt;- c(-CAPEX, cashflow_tbl$net_cash_flow)\n\nnpv_function &lt;- function(r, cashflows) {\n  sum(cashflows / (1 + r)^(0:(length(cashflows) - 1)))\n}\n\nirr &lt;- uniroot(\n  function(r) npv_function(r, irr_cfs),\n  interval = c(0.001, 5)\n)$root\n\npayback_year &lt;- which(cumsum(cashflow_tbl$net_cash_flow) &gt;= CAPEX)[1]\n\nbase_summary &lt;- tibble(\n  Metric = c(\"Initial investment\", \"Total PV of cash flows\", \"NPV\", \"IRR\", \"Payback period\", \"Discount rate\"),\n  Value = c(\n    dollar0(CAPEX),\n    dollar0(sum(cashflow_tbl$pv)),\n    dollar0(npv_base),\n    pct1(irr),\n    paste0(payback_year, \" years\"),\n    pct1(WACC)\n  )\n)\n\nkable(base_summary, caption = \"Base-case results\")\n\n\n\nBase-case results\n\n\nMetric\nValue\n\n\n\n\nInitial investment\n$8,500,000\n\n\nTotal PV of cash flows\n$9,542,420\n\n\nNPV\n$1,042,420\n\n\nIRR\n14.2%\n\n\nPayback period\n4 years\n\n\nDiscount rate\n10.0%\n\n\n\n\n\n\n\n8.7.3 Visualize Net Cash Flow and Present Value\n\n\nShow code\nplot_tbl &lt;- cashflow_tbl %&gt;%\n  select(Year, net_cash_flow, pv) %&gt;%\n  pivot_longer(cols = c(net_cash_flow, pv), names_to = \"Measure\", values_to = \"Value\") %&gt;%\n  mutate(\n    Measure = recode(Measure,\n                     net_cash_flow = \"Net Cash Flow\",\n                     pv = \"Present Value\")\n  )\n\nggplot(plot_tbl, aes(x = factor(Year), y = Value, fill = Measure)) +\n  geom_col(position = \"dodge\") +\n  scale_y_continuous(labels = dollarM) +\n  labs(\n    title = \"Base-Case Annual Cash Flow vs Present Value\",\n    x = \"Year\",\n    y = \"Dollar Value\"\n  ) +\n  theme_minimal()\n\n\n\n\n\n\n\n\nFigure 8.1",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#interpreting-the-base-case",
+    "href": "investment_case_study_R.html#interpreting-the-base-case",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.8 Interpreting the Base Case",
+    "text": "8.8 Interpreting the Base Case\nAt this point we have a single NPV estimate. That is helpful, but it still treats all inputs as if they are known with certainty.\nThat is rarely realistic.\nFuel savings can vary. Carbon-credit revenue can vary. Operating costs can vary. Even the discount rate can vary.\nThat is why we next use Monte Carlo simulation.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#monte-carlo-simulation",
+    "href": "investment_case_study_R.html#monte-carlo-simulation",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.9 Monte Carlo Simulation",
+    "text": "8.9 Monte Carlo Simulation\nIn the simulation, we allow key inputs to change across many scenarios. Each simulation produces one NPV. Taken together, those NPVs form a distribution of possible outcomes.\n\n8.9.1 Simulation Assumptions\n\n\nShow code\nsim_assumptions &lt;- tibble(\n  Variable = c(\n    \"Annual fuel savings\",\n    \"Annual maintenance savings\",\n    \"Annual carbon revenue\",\n    \"Annual productivity gain\",\n    \"Annual EV operating costs\",\n    \"Residual value\",\n    \"Discount rate\"\n  ),\n  Distribution = c(\n    \"Normal(mean = 2,160,000; sd = 270,000)\",\n    \"Normal(mean = 720,000; sd = 90,000)\",\n    \"Lognormal around 340,000 with positive skew\",\n    \"Normal(mean = 240,000; sd = 65,000)\",\n    \"Normal(mean = -510,000; sd = 75,000)\",\n    \"Normal(mean = 1,800,000; sd = 380,000)\",\n    \"Normal(mean = 10%; sd = 1.5%)\"\n  )\n)\n\nkable(sim_assumptions, caption = \"Simulation inputs\")\n\n\n\nSimulation inputs\n\n\n\n\n\n\nVariable\nDistribution\n\n\n\n\nAnnual fuel savings\nNormal(mean = 2,160,000; sd = 270,000)\n\n\nAnnual maintenance savings\nNormal(mean = 720,000; sd = 90,000)\n\n\nAnnual carbon revenue\nLognormal around 340,000 with positive skew\n\n\nAnnual productivity gain\nNormal(mean = 240,000; sd = 65,000)\n\n\nAnnual EV operating costs\nNormal(mean = -510,000; sd = 75,000)\n\n\nResidual value\nNormal(mean = 1,800,000; sd = 380,000)\n\n\nDiscount rate\nNormal(mean = 10%; sd = 1.5%)\n\n\n\n\n\n\n\n8.9.2 Run 50,000 Simulations\n\n\nShow code\nN_SIMS &lt;- 50000\n\nsim_fuel   &lt;- rnorm(N_SIMS, mean = 2160000, sd = 270000)\nsim_maint  &lt;- rnorm(N_SIMS, mean =  720000, sd =  90000)\nsim_prod   &lt;- rnorm(N_SIMS, mean =  240000, sd =  65000)\nsim_opex   &lt;- rnorm(N_SIMS, mean = -510000, sd =  75000)\nsim_salv   &lt;- rnorm(N_SIMS, mean = 1800000, sd = 380000)\nsim_wacc   &lt;- pmin(pmax(rnorm(N_SIMS, mean = 0.10, sd = 0.015), 0.03), 0.25)\n\n# Lognormal carbon revenue with positive skew\ncarbon_mean_target &lt;- 340000\ncarbon_sd_target &lt;- 120000\nsigma2_log &lt;- log(1 + (carbon_sd_target^2 / carbon_mean_target^2))\nmu_log &lt;- log(carbon_mean_target) - 0.5 * sigma2_log\nsigma_log &lt;- sqrt(sigma2_log)\nsim_carbon &lt;- rlnorm(N_SIMS, meanlog = mu_log, sdlog = sigma_log)\n\nsim_npv &lt;- rep(-CAPEX, N_SIMS)\n\nfor (t in 1:LIFE) {\n  infl &lt;- (1 + INFLATION)^(t - 1)\n  ebt &lt;- (sim_fuel + sim_maint + sim_carbon + sim_prod + sim_opex) * infl\n  nopat &lt;- ebt * (1 - TAX_RATE)\n  cf_t &lt;- nopat + ifelse(t == LIFE, sim_salv, 0)\n  pv_t &lt;- cf_t / (1 + sim_wacc)^t\n  sim_npv &lt;- sim_npv + pv_t\n}\n\n\n\n\n8.9.3 Summarize the Simulation Results\n\n\nShow code\nnpv_mean   &lt;- mean(sim_npv)\nnpv_median &lt;- median(sim_npv)\nnpv_sd     &lt;- sd(sim_npv)\nnpv_p5     &lt;- quantile(sim_npv, 0.05)\nnpv_p25    &lt;- quantile(sim_npv, 0.25)\nnpv_p75    &lt;- quantile(sim_npv, 0.75)\nnpv_p95    &lt;- quantile(sim_npv, 0.95)\nprob_pos   &lt;- mean(sim_npv &gt; 0)\nprob_neg   &lt;- mean(sim_npv &lt; 0)\n\nmc_summary &lt;- tibble(\n  Metric = c(\"Mean NPV\", \"Median NPV\", \"Standard deviation\", \"5th percentile\", \"25th percentile\", \"75th percentile\", \"95th percentile\", \"P(NPV &gt; 0)\", \"P(NPV &lt; 0)\"),\n  Value = c(\n    dollar0(npv_mean),\n    dollar0(npv_median),\n    dollar0(npv_sd),\n    dollar0(npv_p5),\n    dollar0(npv_p25),\n    dollar0(npv_p75),\n    dollar0(npv_p95),\n    pct1(prob_pos),\n    pct1(prob_neg)\n  )\n)\n\nkable(mc_summary, caption = \"Monte Carlo summary\")\n\n\n\nMonte Carlo summary\n\n\nMetric\nValue\n\n\n\n\nMean NPV\n$921,899\n\n\nMedian NPV\n$910,475\n\n\nStandard deviation\n$1,009,485\n\n\n5th percentile\n-$710,278\n\n\n25th percentile\n$228,842\n\n\n75th percentile\n$1,585,994\n\n\n95th percentile\n$2,605,848\n\n\nP(NPV &gt; 0)\n81.8%\n\n\nP(NPV &lt; 0)\n18.2%\n\n\n\n\n\n\n\n8.9.4 Plot the NPV Distribution\n\n\nShow code\nmc_tbl &lt;- tibble(sim_npv = sim_npv)\n\nggplot(mc_tbl, aes(x = sim_npv)) +\n  geom_histogram(bins = 100, fill = \"steelblue\", color = \"white\") +\n  geom_vline(xintercept = 0, linetype = \"dashed\", linewidth = 1) +\n  geom_vline(xintercept = npv_mean, linetype = \"solid\", linewidth = 1) +\n  geom_vline(xintercept = npv_p5, linetype = \"dotted\", linewidth = 1) +\n  scale_x_continuous(labels = dollarM) +\n  labs(\n    title = \"Distribution of Simulated NPVs\",\n    subtitle = \"Vertical lines show break-even, mean NPV, and 5th percentile\",\n    x = \"NPV\",\n    y = \"Count\"\n  ) +\n  theme_minimal()\n\n\n\n\n\n\n\n\nFigure 8.2",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#what-the-simulation-adds",
+    "href": "investment_case_study_R.html#what-the-simulation-adds",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.10 What the Simulation Adds",
+    "text": "8.10 What the Simulation Adds\nThe base case gave us one estimate. The simulation gives us a distribution.\nThat means we can now answer questions such as:\n\nHow often does the project create value?\nHow bad are the downside cases?\nIs the downside within management’s tolerance?\n\nThose questions lead naturally into VaR and CVaR.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#var-and-cvar",
+    "href": "investment_case_study_R.html#var-and-cvar",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.11 VaR and CVaR",
+    "text": "8.11 VaR and CVaR\n\n8.11.1 Plain-English Meaning\n\nVaR (Value at Risk) asks: “At a given confidence level, how bad could things get before we move into the worst tail of outcomes?”\nCVaR (Conditional Value at Risk) asks: “Once we are in that worst tail, what is the average outcome there?”\n\nCVaR is often more informative because it looks beyond the cutoff and averages the true tail outcomes.\n\n\n8.11.2 Compute VaR and CVaR\n\n\nShow code\nconfidence_levels &lt;- c(0.90, 0.95, 0.99)\n\nrisk_tbl &lt;- map_dfr(confidence_levels, function(conf) {\n  alpha &lt;- 1 - conf\n  var_threshold &lt;- quantile(sim_npv, probs = alpha)\n  cvar_threshold &lt;- mean(sim_npv[sim_npv &lt;= var_threshold])\n\n  tibble(\n    Confidence = pct1(conf),\n    `Tail Probability` = pct1(alpha),\n    `VaR Threshold (NPV)` = dollar0(var_threshold),\n    `VaR Loss vs Mean` = dollar0(npv_mean - var_threshold),\n    `CVaR (Average Tail NPV)` = dollar0(cvar_threshold),\n    `CVaR Loss vs Mean` = dollar0(npv_mean - cvar_threshold)\n  )\n})\n\nkable(risk_tbl, caption = \"VaR and CVaR results\")\n\n\n\nVaR and CVaR results\n\n\n\n\n\n\n\n\n\n\nConfidence\nTail Probability\nVaR Threshold (NPV)\nVaR Loss vs Mean\nCVaR (Average Tail NPV)\nCVaR Loss vs Mean\n\n\n\n\n90.0%\n10.0%\n-$355,701\n$1,277,600\n-$807,844\n$1,729,743\n\n\n95.0%\n5.0%\n-$710,278\n$1,632,177\n-$1,101,352\n$2,023,251\n\n\n99.0%\n1.0%\n-$1,349,112\n$2,271,011\n-$1,655,439\n$2,577,338\n\n\n\n\n\n\n\n8.11.3 Visualize the 95% VaR and CVaR\n\n\nShow code\nvar_95 &lt;- as.numeric(quantile(sim_npv, 0.05))\ncvar_95 &lt;- mean(sim_npv[sim_npv &lt;= var_95])\n\nggplot(mc_tbl, aes(x = sim_npv)) +\n  geom_histogram(aes(y = after_stat(density)), bins = 100, fill = \"grey70\", color = \"white\") +\n  geom_density(linewidth = 1) +\n  geom_vline(xintercept = var_95, linetype = \"dashed\", linewidth = 1.1) +\n  geom_vline(xintercept = cvar_95, linetype = \"dotdash\", linewidth = 1.1) +\n  geom_vline(xintercept = 0, linetype = \"dotted\", linewidth = 1) +\n  scale_x_continuous(labels = dollarM) +\n  labs(\n    title = \"NPV Distribution with 95% VaR and CVaR\",\n    subtitle = \"VaR marks the 5th percentile; CVaR is the average of the worst 5%\",\n    x = \"NPV\",\n    y = \"Density\"\n  ) +\n  theme_minimal()\n\n\n\n\n\n\n\n\nFigure 8.3",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#sensitivity-analysis",
+    "href": "investment_case_study_R.html#sensitivity-analysis",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.12 Sensitivity Analysis",
+    "text": "8.12 Sensitivity Analysis\nA simulation shows the distribution of outcomes, but managers also want to know which assumptions matter the most.\nBelow we do a simple tornado-style sensitivity analysis using plus/minus one standard deviation around each major input.\n\n\nShow code\ncompute_npv_scalar &lt;- function(fuel, maint, carbon, prod, opex, salv, wacc) {\n  npv &lt;- -CAPEX\n  for (t in 1:LIFE) {\n    infl &lt;- (1 + INFLATION)^(t - 1)\n    ebt &lt;- (fuel + maint + carbon + prod + opex) * infl\n    nopat &lt;- ebt * (1 - TAX_RATE)\n    cf_t &lt;- nopat + ifelse(t == LIFE, salv, 0)\n    npv &lt;- npv + cf_t / (1 + wacc)^t\n  }\n  npv\n}\n\nbase_scalar &lt;- compute_npv_scalar(\n  fuel = 2160000,\n  maint = 720000,\n  carbon = 340000,\n  prod = 240000,\n  opex = -510000,\n  salv = 1800000,\n  wacc = 0.10\n)\n\nsens_inputs &lt;- tribble(\n  ~Parameter, ~base, ~sd, ~key,\n  \"Fuel Savings\", 2160000, 270000, \"fuel\",\n  \"Maintenance Savings\", 720000, 90000, \"maint\",\n  \"Carbon Revenue\", 340000, 120000, \"carbon\",\n  \"Productivity Gain\", 240000, 65000, \"prod\",\n  \"EV Operating Costs\", -510000, 75000, \"opex\",\n  \"Salvage Value\", 1800000, 380000, \"salv\",\n  \"Discount Rate\", 0.10, 0.015, \"wacc\"\n)\n\nsensitivity_tbl &lt;- pmap_dfr(sens_inputs, function(Parameter, base, sd, key) {\n  params_low &lt;- list(fuel = 2160000, maint = 720000, carbon = 340000, prod = 240000, opex = -510000, salv = 1800000, wacc = 0.10)\n  params_high &lt;- params_low\n  params_low[[key]] &lt;- base - sd\n  params_high[[key]] &lt;- base + sd\n\n  low_npv &lt;- invoke(compute_npv_scalar, .x = params_low)\n  high_npv &lt;- invoke(compute_npv_scalar, .x = params_high)\n\n  tibble(\n    Parameter = Parameter,\n    low_npv = low_npv,\n    high_npv = high_npv,\n    range = abs(high_npv - low_npv)\n  )\n}) %&gt;%\n  arrange(range)\n\n\n\n\nShow code\nggplot(sensitivity_tbl) +\n  geom_segment(aes(y = reorder(Parameter, range), yend = reorder(Parameter, range), x = low_npv, xend = high_npv), linewidth = 4, color = \"steelblue\") +\n  geom_vline(xintercept = base_scalar, linetype = \"dashed\", linewidth = 1) +\n  scale_x_continuous(labels = dollarM) +\n  labs(\n    title = \"Sensitivity of NPV to Key Inputs\",\n    subtitle = \"Each bar shows the NPV range from moving one input by ±1 standard deviation\",\n    x = \"NPV\",\n    y = NULL\n  ) +\n  theme_minimal()\n\n\n\n\n\n\n\n\nFigure 8.4",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#raroc-style-analysis",
+    "href": "investment_case_study_R.html#raroc-style-analysis",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.13 RAROC-Style Analysis",
+    "text": "8.13 RAROC-Style Analysis\nRAROC stands for Risk-Adjusted Return on Capital. There are many ways organizations implement it. In this case, we use a simple version.\nThe idea is:\n\nestimate the expected value created\nestimate how much economic capital is needed to support the downside risk\ncompare the resulting risk-adjusted return to a hurdle rate\n\n\n\nShow code\nRISK_FREE &lt;- 0.04\nHURDLE &lt;- 0.12\n\nvar_99 &lt;- as.numeric(quantile(sim_npv, 0.01))\nec_var &lt;- max(0, npv_mean - var_99)\n\nvar_975 &lt;- as.numeric(quantile(sim_npv, 0.025))\ncvar_975 &lt;- mean(sim_npv[sim_npv &lt;= var_975])\nec_cvar &lt;- max(0, npv_mean - cvar_975)\n\nannual_risk_adj_revenue &lt;- npv_mean / LIFE\n\nraroc_var &lt;- (annual_risk_adj_revenue + ec_var * RISK_FREE) / ec_var\nraroc_cvar &lt;- (annual_risk_adj_revenue + ec_cvar * RISK_FREE) / ec_cvar\n\nraroc_tbl &lt;- tibble(\n  Metric = c(\n    \"Expected NPV\",\n    \"Annualized expected value proxy\",\n    \"Economic capital (VaR-based)\",\n    \"Economic capital (CVaR-based)\",\n    \"RAROC using VaR capital\",\n    \"RAROC using CVaR capital\",\n    \"Hurdle rate\"\n  ),\n  Value = c(\n    dollar0(npv_mean),\n    dollar0(annual_risk_adj_revenue),\n    dollar0(ec_var),\n    dollar0(ec_cvar),\n    pct1(raroc_var),\n    pct1(raroc_cvar),\n    pct1(HURDLE)\n  )\n)\n\nkable(raroc_tbl, caption = \"Simplified RAROC analysis\")\n\n\n\nSimplified RAROC analysis\n\n\nMetric\nValue\n\n\n\n\nExpected NPV\n$921,899\n\n\nAnnualized expected value proxy\n$184,380\n\n\nEconomic capital (VaR-based)\n$2,271,011\n\n\nEconomic capital (CVaR-based)\n$2,280,316\n\n\nRAROC using VaR capital\n12.1%\n\n\nRAROC using CVaR capital\n12.1%\n\n\nHurdle rate\n12.0%",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#scenario-analysis",
+    "href": "investment_case_study_R.html#scenario-analysis",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.14 Scenario Analysis",
+    "text": "8.14 Scenario Analysis\nBesides simulation, managers often want named scenarios they can discuss in meetings.\nHere we build three explicit cases:\n\nBear case: weaker savings, higher costs, higher discount rate\nBase case: original assumptions\nBull case: stronger savings, lower costs, lower discount rate\n\n\n\nShow code\nscenario_tbl &lt;- tribble(\n  ~Scenario, ~fuel, ~maint, ~carbon, ~prod, ~opex, ~salv, ~wacc,\n  \"Bear Case\", 1400000, 550000, 180000, 150000, -620000, 1100000, 0.13,\n  \"Base Case\", 2160000, 720000, 340000, 240000, -510000, 1800000, 0.10,\n  \"Bull Case\", 2700000, 900000, 520000, 340000, -400000, 2400000, 0.08\n) %&gt;%\n  mutate(\n    NPV = pmap_dbl(\n      list(fuel, maint, carbon, prod, opex, salv, wacc),\n      ~ compute_npv_scalar(..1, ..2, ..3, ..4, ..5, ..6, ..7)\n    )\n  )\n\nkable(\n  scenario_tbl %&gt;% mutate(NPV = dollar0(NPV)) %&gt;% select(Scenario, NPV),\n  caption = \"Scenario comparison\"\n)\n\n\n\nScenario comparison\n\n\nScenario\nNPV\n\n\n\n\nBear Case\n-$3,510,127\n\n\nBase Case\n$1,042,420\n\n\nBull Case\n$5,356,765\n\n\n\n\n\n\n\nShow code\nggplot(scenario_tbl, aes(x = Scenario, y = NPV, fill = Scenario)) +\n  geom_col(width = 0.6) +\n  geom_hline(yintercept = 0, linetype = \"dashed\") +\n  scale_y_continuous(labels = dollarM) +\n  labs(\n    title = \"Bear, Base, and Bull Scenario NPVs\",\n    x = NULL,\n    y = \"NPV\"\n  ) +\n  theme_minimal() +\n  theme(legend.position = \"none\")\n\n\n\n\n\n\n\n\nFigure 8.5",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#final-decision-scorecard",
+    "href": "investment_case_study_R.html#final-decision-scorecard",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.15 Final Decision Scorecard",
+    "text": "8.15 Final Decision Scorecard\n\n\nShow code\nBOARD_THRESHOLD &lt;- 2000000\nvar_loss_95 &lt;- npv_mean - var_95\ncvar_loss_95 &lt;- npv_mean - cvar_95\n\nscorecard_tbl &lt;- tibble(\n  Metric = c(\n    \"Base-case NPV\",\n    \"Mean simulated NPV\",\n    \"Probability NPV &gt; 0\",\n    \"IRR\",\n    \"95% VaR loss vs mean\",\n    \"95% CVaR loss vs mean\",\n    \"Board VaR threshold\",\n    \"RAROC (CVaR-based)\",\n    \"Hurdle rate\"\n  ),\n  Value = c(\n    dollar0(npv_base),\n    dollar0(npv_mean),\n    pct1(prob_pos),\n    pct1(irr),\n    dollar0(var_loss_95),\n    dollar0(cvar_loss_95),\n    dollar0(BOARD_THRESHOLD),\n    pct1(raroc_cvar),\n    pct1(HURDLE)\n  )\n)\n\nkable(scorecard_tbl, caption = \"Decision scorecard\")\n\n\n\nDecision scorecard\n\n\nMetric\nValue\n\n\n\n\nBase-case NPV\n$1,042,420\n\n\nMean simulated NPV\n$921,899\n\n\nProbability NPV &gt; 0\n81.8%\n\n\nIRR\n14.2%\n\n\n95% VaR loss vs mean\n$1,632,177\n\n\n95% CVaR loss vs mean\n$2,023,251\n\n\nBoard VaR threshold\n$2,000,000\n\n\nRAROC (CVaR-based)\n12.1%\n\n\nHurdle rate\n12.0%",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#recommendation",
+    "href": "investment_case_study_R.html#recommendation",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.16 Recommendation",
+    "text": "8.16 Recommendation\n\n\nShow code\nall_pass &lt;- all(\n  npv_base &gt; 0,\n  npv_mean &gt; 0,\n  prob_pos &gt; 0.50,\n  irr &gt; WACC,\n  var_loss_95 &lt; BOARD_THRESHOLD,\n  raroc_cvar &gt; HURDLE\n)\n\nif (all_pass) {\n  cat(\"Recommendation: INVEST\\n\\n\")\n} else {\n  cat(\"Recommendation: REJECT or REQUIRE FURTHER REVIEW\\n\\n\")\n}\n\n\nRecommendation: INVEST\n\n\nShow code\ncat(\"Why?\\n\")\n\n\nWhy?\n\n\nShow code\ncat(\"- The base-case NPV is positive.\\n\")\n\n\n- The base-case NPV is positive.\n\n\nShow code\ncat(\"- The average simulated NPV is positive.\\n\")\n\n\n- The average simulated NPV is positive.\n\n\nShow code\ncat(\"- The probability of a positive NPV is above 50%.\\n\")\n\n\n- The probability of a positive NPV is above 50%.\n\n\nShow code\ncat(\"- IRR exceeds the discount rate.\\n\")\n\n\n- IRR exceeds the discount rate.\n\n\nShow code\ncat(\"- The 95% VaR loss is compared against the board threshold.\\n\")\n\n\n- The 95% VaR loss is compared against the board threshold.\n\n\nShow code\ncat(\"- The simplified RAROC exceeds the hurdle rate.\\n\")\n\n\n- The simplified RAROC exceeds the hurdle rate.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#key-takeaways",
+    "href": "investment_case_study_R.html#key-takeaways",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.17 Key Takeaways",
+    "text": "8.17 Key Takeaways\n\nNPV is the starting point, not the ending point. A single NPV is useful, but it hides uncertainty.\nMonte Carlo simulation turns one estimate into a distribution. That lets us talk about probability, downside, and tail risk.\nVaR and CVaR are not the same. VaR gives a cutoff; CVaR gives the average severity beyond that cutoff.\nRAROC adds a capital-efficiency lens. It helps connect return to the capital needed to support risk.\nScenario analysis is still valuable. Even with simulation, named scenarios help decision-makers discuss what could go right or wrong.",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#appendix-full-notes-on-the-logic",
+    "href": "investment_case_study_R.html#appendix-full-notes-on-the-logic",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.18 Appendix: Full Notes on the Logic",
+    "text": "8.18 Appendix: Full Notes on the Logic\n\n8.18.1 NPV Logic\nFor each year, we:\n\nestimate operating benefits and costs\ncompute earnings before tax\napply taxes\nadd any residual value in the final year\ndiscount the resulting cash flow back to today\n\nThen we subtract the initial investment.\n\n\n8.18.2 Simulation Logic\nFor each simulation, we:\n\ndraw uncertain inputs from probability distributions\nrebuild the 5-year cash flows\ndiscount those cash flows\nstore the resulting NPV\n\nAfter many runs, we summarize the distribution.\n\n\n8.18.3 VaR and CVaR Logic\nAt the 95% level:\n\nVaR is the 5th percentile NPV\nCVaR is the average NPV among all observations at or below that 5th percentile\n\nThat is why CVaR is usually more conservative.\n\n\n8.18.4 RAROC Logic in This File\nThis file uses a simplified educational version of RAROC. In real organizations, the exact formula can differ. What matters here is the intuition:\n\nmore expected value helps\nmore required economic capital hurts\nhigher risk-adjusted return relative to the hurdle rate supports approval",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
+    ]
+  },
+  {
+    "objectID": "investment_case_study_R.html#suggested-extensions",
+    "href": "investment_case_study_R.html#suggested-extensions",
+    "title": "8  Investment Decision Case Study in R",
+    "section": "8.19 Suggested Extensions",
+    "text": "8.19 Suggested Extensions\nYou could extend this file by adding:\n\ncorrelated simulation inputs using Cholesky decomposition\ndepreciation and tax shields\nfinancing structure and debt effects\ncomparison of multiple competing projects",
+    "crumbs": [
+      "Home",
+      "<span class='chapter-number'>8</span>  <span class='chapter-title'>Investment Decision Case Study in R</span>"
     ]
   }
 ]

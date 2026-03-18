@@ -1,0 +1,718 @@
+---
+title: "Investment Decision Case Study in R"
+subtitle: "NPV, Monte Carlo Simulation, VaR, CVaR, and RAROC"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    theme: cosmo
+    code-fold: show
+    code-summary: "Show code"
+    fig-width: 10
+    fig-height: 6
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+## Overview
+
+This case study recreates the same analysis as the Python version, but in **R**.
+
+We will walk through:
+
+1.  Building a **base-case NPV model**
+2.  Running a **Monte Carlo simulation**
+3.  Calculating **VaR** and **CVaR**
+4.  Computing a simple **RAROC-style measure**
+5.  Comparing **bear, base, and bull scenarios**
+6.  Making a final **investment recommendation**
+
+The business setting is the same: GreenFleet Logistics is deciding whether to invest in an electric vehicle fleet expansion.
+
+## Learning Goals
+
+By the end of this case, you should be able to:
+
+-   Build a multi-year discounted cash flow model in R
+-   Explain the difference between deterministic and simulated NPV
+-   Interpret percentiles of an NPV distribution
+-   Explain VaR and CVaR in plain business terms
+-   See how risk-adjusted return measures can support capital allocation decisions
+
+## Load Packages
+
+```{r}
+#| label: setup
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(scales)
+library(knitr)
+library(purrr)
+
+set.seed(42)
+
+dollar0 <- label_dollar(accuracy = 1)
+dollarM <- label_dollar(scale = 1e-6, suffix = "M", accuracy = 0.1)
+pct1 <- label_percent(accuracy = 0.1)
+```
+
+## Business Context
+
+GreenFleet currently operates diesel trucks. Management is considering replacing the fleet with electric vehicles. The decision will be judged using both **value creation** and **risk control**.
+
+The board wants:
+
+-   a **positive NPV** at a 10% discount rate
+-   a **95% VaR loss below \$2 million**
+
+## Base-Case Assumptions
+
+```{r}
+#| label: assumptions
+assumptions_tbl <- tibble(
+  Parameter = c(
+    "Initial investment",
+    "Fleet size",
+    "Useful life",
+    "Discount rate (WACC)",
+    "Annual fuel savings",
+    "Annual maintenance savings",
+    "Annual carbon credit revenue",
+    "Annual productivity gain",
+    "Annual EV operating costs",
+    "Residual value in Year 5",
+    "Corporate tax rate",
+    "Inflation rate"
+  ),
+  Value = c(
+    "$8,500,000",
+    "60 trucks",
+    "5 years",
+    "10.0%",
+    "$2,160,000",
+    "$720,000",
+    "$340,000",
+    "$240,000",
+    "-$510,000",
+    "$1,800,000",
+    "28%",
+    "2.5%"
+  )
+)
+
+kable(assumptions_tbl, caption = "Base-case assumptions")
+```
+
+## Why We Start with a Base Case
+
+A base-case NPV model gives us a clean benchmark. It assumes one best estimate for each input. That is useful, but it does **not** tell us how much uncertainty surrounds the decision.
+
+So we start with a deterministic model first, then later move into simulation.
+
+## Base-Case NPV Model
+
+```{r}
+#| label: parameters
+CAPEX     <- 8500000
+WACC      <- 0.10
+TAX_RATE  <- 0.28
+SALVAGE   <- 1800000
+LIFE      <- 5
+INFLATION <- 0.025
+
+fuel_savings   <- 2160000
+maint_savings  <-  720000
+carbon_revenue <-  340000
+productivity   <-  240000
+ev_opex        <- -510000
+```
+
+### Build the Year-by-Year Cash Flows
+
+```{r}
+#| label: base-case-cashflows
+years <- 1:LIFE
+
+cashflow_tbl <- tibble(Year = years) %>%
+  mutate(
+    inflation_factor = (1 + INFLATION)^(Year - 1),
+    fuel_savings = fuel_savings * inflation_factor,
+    maint_savings = maint_savings * inflation_factor,
+    carbon_revenue = carbon_revenue * inflation_factor,
+    productivity = productivity * inflation_factor,
+    ev_opex = ev_opex * inflation_factor,
+    ebt = fuel_savings + maint_savings + carbon_revenue + productivity + ev_opex,
+    tax = ebt * TAX_RATE,
+    nopat = ebt - tax,
+    salvage = if_else(Year == LIFE, SALVAGE, 0),
+    net_cash_flow = nopat + salvage,
+    discount_factor = 1 / (1 + WACC)^Year,
+    pv = net_cash_flow * discount_factor
+  )
+
+cashflow_tbl %>%
+  transmute(
+    Year,
+    `Fuel Savings` = dollar0(fuel_savings),
+    `Maintenance Savings` = dollar0(maint_savings),
+    `Carbon Revenue` = dollar0(carbon_revenue),
+    Productivity = dollar0(productivity),
+    `EV OpEx` = dollar0(ev_opex),
+    `Net Cash Flow` = dollar0(net_cash_flow),
+    PV = dollar0(pv)
+  ) %>%
+  kable(caption = "Base-case annual cash flows")
+```
+
+### Compute NPV, IRR, and Payback
+
+```{r}
+#| label: base-case-summary
+npv_base <- sum(cashflow_tbl$pv) - CAPEX
+irr_cfs <- c(-CAPEX, cashflow_tbl$net_cash_flow)
+
+npv_function <- function(r, cashflows) {
+  sum(cashflows / (1 + r)^(0:(length(cashflows) - 1)))
+}
+
+irr <- uniroot(
+  function(r) npv_function(r, irr_cfs),
+  interval = c(0.001, 5)
+)$root
+
+payback_year <- which(cumsum(cashflow_tbl$net_cash_flow) >= CAPEX)[1]
+
+base_summary <- tibble(
+  Metric = c("Initial investment", "Total PV of cash flows", "NPV", "IRR", "Payback period", "Discount rate"),
+  Value = c(
+    dollar0(CAPEX),
+    dollar0(sum(cashflow_tbl$pv)),
+    dollar0(npv_base),
+    pct1(irr),
+    paste0(payback_year, " years"),
+    pct1(WACC)
+  )
+)
+
+kable(base_summary, caption = "Base-case results")
+```
+
+### Visualize Net Cash Flow and Present Value
+
+```{r}
+#| label: fig-base-case-comparison
+plot_tbl <- cashflow_tbl %>%
+  select(Year, net_cash_flow, pv) %>%
+  pivot_longer(cols = c(net_cash_flow, pv), names_to = "Measure", values_to = "Value") %>%
+  mutate(
+    Measure = recode(Measure,
+                     net_cash_flow = "Net Cash Flow",
+                     pv = "Present Value")
+  )
+
+ggplot(plot_tbl, aes(x = factor(Year), y = Value, fill = Measure)) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(labels = dollarM) +
+  labs(
+    title = "Base-Case Annual Cash Flow vs Present Value",
+    x = "Year",
+    y = "Dollar Value"
+  ) +
+  theme_minimal()
+```
+
+## Interpreting the Base Case
+
+At this point we have a single NPV estimate. That is helpful, but it still treats all inputs as if they are known with certainty.
+
+That is rarely realistic.
+
+Fuel savings can vary. Carbon-credit revenue can vary. Operating costs can vary. Even the discount rate can vary.
+
+That is why we next use Monte Carlo simulation.
+
+## Monte Carlo Simulation
+
+In the simulation, we allow key inputs to change across many scenarios. Each simulation produces one NPV. Taken together, those NPVs form a distribution of possible outcomes.
+
+### Simulation Assumptions
+
+```{r}
+#| label: simulation-assumptions
+sim_assumptions <- tibble(
+  Variable = c(
+    "Annual fuel savings",
+    "Annual maintenance savings",
+    "Annual carbon revenue",
+    "Annual productivity gain",
+    "Annual EV operating costs",
+    "Residual value",
+    "Discount rate"
+  ),
+  Distribution = c(
+    "Normal(mean = 2,160,000; sd = 270,000)",
+    "Normal(mean = 720,000; sd = 90,000)",
+    "Lognormal around 340,000 with positive skew",
+    "Normal(mean = 240,000; sd = 65,000)",
+    "Normal(mean = -510,000; sd = 75,000)",
+    "Normal(mean = 1,800,000; sd = 380,000)",
+    "Normal(mean = 10%; sd = 1.5%)"
+  )
+)
+
+kable(sim_assumptions, caption = "Simulation inputs")
+```
+
+### Run 50,000 Simulations
+
+```{r}
+#| label: monte-carlo-run
+N_SIMS <- 50000
+
+sim_fuel   <- rnorm(N_SIMS, mean = 2160000, sd = 270000)
+sim_maint  <- rnorm(N_SIMS, mean =  720000, sd =  90000)
+sim_prod   <- rnorm(N_SIMS, mean =  240000, sd =  65000)
+sim_opex   <- rnorm(N_SIMS, mean = -510000, sd =  75000)
+sim_salv   <- rnorm(N_SIMS, mean = 1800000, sd = 380000)
+sim_wacc   <- pmin(pmax(rnorm(N_SIMS, mean = 0.10, sd = 0.015), 0.03), 0.25)
+
+# Lognormal carbon revenue with positive skew
+carbon_mean_target <- 340000
+carbon_sd_target <- 120000
+sigma2_log <- log(1 + (carbon_sd_target^2 / carbon_mean_target^2))
+mu_log <- log(carbon_mean_target) - 0.5 * sigma2_log
+sigma_log <- sqrt(sigma2_log)
+sim_carbon <- rlnorm(N_SIMS, meanlog = mu_log, sdlog = sigma_log)
+
+sim_npv <- rep(-CAPEX, N_SIMS)
+
+for (t in 1:LIFE) {
+  infl <- (1 + INFLATION)^(t - 1)
+  ebt <- (sim_fuel + sim_maint + sim_carbon + sim_prod + sim_opex) * infl
+  nopat <- ebt * (1 - TAX_RATE)
+  cf_t <- nopat + ifelse(t == LIFE, sim_salv, 0)
+  pv_t <- cf_t / (1 + sim_wacc)^t
+  sim_npv <- sim_npv + pv_t
+}
+```
+
+### Summarize the Simulation Results
+
+```{r}
+#| label: monte-carlo-summary
+npv_mean   <- mean(sim_npv)
+npv_median <- median(sim_npv)
+npv_sd     <- sd(sim_npv)
+npv_p5     <- quantile(sim_npv, 0.05)
+npv_p25    <- quantile(sim_npv, 0.25)
+npv_p75    <- quantile(sim_npv, 0.75)
+npv_p95    <- quantile(sim_npv, 0.95)
+prob_pos   <- mean(sim_npv > 0)
+prob_neg   <- mean(sim_npv < 0)
+
+mc_summary <- tibble(
+  Metric = c("Mean NPV", "Median NPV", "Standard deviation", "5th percentile", "25th percentile", "75th percentile", "95th percentile", "P(NPV > 0)", "P(NPV < 0)"),
+  Value = c(
+    dollar0(npv_mean),
+    dollar0(npv_median),
+    dollar0(npv_sd),
+    dollar0(npv_p5),
+    dollar0(npv_p25),
+    dollar0(npv_p75),
+    dollar0(npv_p95),
+    pct1(prob_pos),
+    pct1(prob_neg)
+  )
+)
+
+kable(mc_summary, caption = "Monte Carlo summary")
+```
+
+### Plot the NPV Distribution
+
+```{r}
+#| label: fig-npv-distribution
+mc_tbl <- tibble(sim_npv = sim_npv)
+
+ggplot(mc_tbl, aes(x = sim_npv)) +
+  geom_histogram(bins = 100, fill = "steelblue", color = "white") +
+  geom_vline(xintercept = 0, linetype = "dashed", linewidth = 1) +
+  geom_vline(xintercept = npv_mean, linetype = "solid", linewidth = 1) +
+  geom_vline(xintercept = npv_p5, linetype = "dotted", linewidth = 1) +
+  scale_x_continuous(labels = dollarM) +
+  labs(
+    title = "Distribution of Simulated NPVs",
+    subtitle = "Vertical lines show break-even, mean NPV, and 5th percentile",
+    x = "NPV",
+    y = "Count"
+  ) +
+  theme_minimal()
+```
+
+## What the Simulation Adds
+
+The base case gave us one estimate. The simulation gives us a **distribution**.
+
+That means we can now answer questions such as:
+
+-   How often does the project create value?
+-   How bad are the downside cases?
+-   Is the downside within management's tolerance?
+
+Those questions lead naturally into VaR and CVaR.
+
+## VaR and CVaR
+
+### Plain-English Meaning
+
+-   **VaR (Value at Risk)** asks: "At a given confidence level, how bad could things get before we move into the worst tail of outcomes?"
+-   **CVaR (Conditional Value at Risk)** asks: "Once we are in that worst tail, what is the average outcome there?"
+
+CVaR is often more informative because it looks beyond the cutoff and averages the true tail outcomes.
+
+### Compute VaR and CVaR
+
+```{r}
+#| label: var-cvar
+confidence_levels <- c(0.90, 0.95, 0.99)
+
+risk_tbl <- map_dfr(confidence_levels, function(conf) {
+  alpha <- 1 - conf
+  var_threshold <- quantile(sim_npv, probs = alpha)
+  cvar_threshold <- mean(sim_npv[sim_npv <= var_threshold])
+
+  tibble(
+    Confidence = pct1(conf),
+    `Tail Probability` = pct1(alpha),
+    `VaR Threshold (NPV)` = dollar0(var_threshold),
+    `VaR Loss vs Mean` = dollar0(npv_mean - var_threshold),
+    `CVaR (Average Tail NPV)` = dollar0(cvar_threshold),
+    `CVaR Loss vs Mean` = dollar0(npv_mean - cvar_threshold)
+  )
+})
+
+kable(risk_tbl, caption = "VaR and CVaR results")
+```
+
+### Visualize the 95% VaR and CVaR
+
+```{r}
+#| label: fig-var-cvar
+var_95 <- as.numeric(quantile(sim_npv, 0.05))
+cvar_95 <- mean(sim_npv[sim_npv <= var_95])
+
+ggplot(mc_tbl, aes(x = sim_npv)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 100, fill = "grey70", color = "white") +
+  geom_density(linewidth = 1) +
+  geom_vline(xintercept = var_95, linetype = "dashed", linewidth = 1.1) +
+  geom_vline(xintercept = cvar_95, linetype = "dotdash", linewidth = 1.1) +
+  geom_vline(xintercept = 0, linetype = "dotted", linewidth = 1) +
+  scale_x_continuous(labels = dollarM) +
+  labs(
+    title = "NPV Distribution with 95% VaR and CVaR",
+    subtitle = "VaR marks the 5th percentile; CVaR is the average of the worst 5%",
+    x = "NPV",
+    y = "Density"
+  ) +
+  theme_minimal()
+```
+
+## Sensitivity Analysis
+
+A simulation shows the distribution of outcomes, but managers also want to know which assumptions matter the most.
+
+Below we do a simple tornado-style sensitivity analysis using plus/minus one standard deviation around each major input.
+
+```{r}
+#| label: tornado-prep
+compute_npv_scalar <- function(fuel, maint, carbon, prod, opex, salv, wacc) {
+  npv <- -CAPEX
+  for (t in 1:LIFE) {
+    infl <- (1 + INFLATION)^(t - 1)
+    ebt <- (fuel + maint + carbon + prod + opex) * infl
+    nopat <- ebt * (1 - TAX_RATE)
+    cf_t <- nopat + ifelse(t == LIFE, salv, 0)
+    npv <- npv + cf_t / (1 + wacc)^t
+  }
+  npv
+}
+
+base_scalar <- compute_npv_scalar(
+  fuel = 2160000,
+  maint = 720000,
+  carbon = 340000,
+  prod = 240000,
+  opex = -510000,
+  salv = 1800000,
+  wacc = 0.10
+)
+
+sens_inputs <- tribble(
+  ~Parameter, ~base, ~sd, ~key,
+  "Fuel Savings", 2160000, 270000, "fuel",
+  "Maintenance Savings", 720000, 90000, "maint",
+  "Carbon Revenue", 340000, 120000, "carbon",
+  "Productivity Gain", 240000, 65000, "prod",
+  "EV Operating Costs", -510000, 75000, "opex",
+  "Salvage Value", 1800000, 380000, "salv",
+  "Discount Rate", 0.10, 0.015, "wacc"
+)
+
+sensitivity_tbl <- pmap_dfr(sens_inputs, function(Parameter, base, sd, key) {
+  params_low <- list(fuel = 2160000, maint = 720000, carbon = 340000, prod = 240000, opex = -510000, salv = 1800000, wacc = 0.10)
+  params_high <- params_low
+  params_low[[key]] <- base - sd
+  params_high[[key]] <- base + sd
+
+  low_npv <- invoke(compute_npv_scalar, .x = params_low)
+  high_npv <- invoke(compute_npv_scalar, .x = params_high)
+
+  tibble(
+    Parameter = Parameter,
+    low_npv = low_npv,
+    high_npv = high_npv,
+    range = abs(high_npv - low_npv)
+  )
+}) %>%
+  arrange(range)
+```
+
+```{r}
+#| label: fig-tornado
+ggplot(sensitivity_tbl) +
+  geom_segment(aes(y = reorder(Parameter, range), yend = reorder(Parameter, range), x = low_npv, xend = high_npv), linewidth = 4, color = "steelblue") +
+  geom_vline(xintercept = base_scalar, linetype = "dashed", linewidth = 1) +
+  scale_x_continuous(labels = dollarM) +
+  labs(
+    title = "Sensitivity of NPV to Key Inputs",
+    subtitle = "Each bar shows the NPV range from moving one input by ±1 standard deviation",
+    x = "NPV",
+    y = NULL
+  ) +
+  theme_minimal()
+```
+
+## RAROC-Style Analysis
+
+RAROC stands for **Risk-Adjusted Return on Capital**. There are many ways organizations implement it. In this case, we use a simple version.
+
+The idea is:
+
+-   estimate the expected value created
+-   estimate how much economic capital is needed to support the downside risk
+-   compare the resulting risk-adjusted return to a hurdle rate
+
+```{r}
+#| label: raroc
+RISK_FREE <- 0.04
+HURDLE <- 0.12
+
+var_99 <- as.numeric(quantile(sim_npv, 0.01))
+ec_var <- max(0, npv_mean - var_99)
+
+var_975 <- as.numeric(quantile(sim_npv, 0.025))
+cvar_975 <- mean(sim_npv[sim_npv <= var_975])
+ec_cvar <- max(0, npv_mean - cvar_975)
+
+annual_risk_adj_revenue <- npv_mean / LIFE
+
+raroc_var <- (annual_risk_adj_revenue + ec_var * RISK_FREE) / ec_var
+raroc_cvar <- (annual_risk_adj_revenue + ec_cvar * RISK_FREE) / ec_cvar
+
+raroc_tbl <- tibble(
+  Metric = c(
+    "Expected NPV",
+    "Annualized expected value proxy",
+    "Economic capital (VaR-based)",
+    "Economic capital (CVaR-based)",
+    "RAROC using VaR capital",
+    "RAROC using CVaR capital",
+    "Hurdle rate"
+  ),
+  Value = c(
+    dollar0(npv_mean),
+    dollar0(annual_risk_adj_revenue),
+    dollar0(ec_var),
+    dollar0(ec_cvar),
+    pct1(raroc_var),
+    pct1(raroc_cvar),
+    pct1(HURDLE)
+  )
+)
+
+kable(raroc_tbl, caption = "Simplified RAROC analysis")
+```
+
+## Scenario Analysis
+
+Besides simulation, managers often want named scenarios they can discuss in meetings.
+
+Here we build three explicit cases:
+
+-   **Bear case**: weaker savings, higher costs, higher discount rate
+-   **Base case**: original assumptions
+-   **Bull case**: stronger savings, lower costs, lower discount rate
+
+```{r}
+#| label: scenarios
+scenario_tbl <- tribble(
+  ~Scenario, ~fuel, ~maint, ~carbon, ~prod, ~opex, ~salv, ~wacc,
+  "Bear Case", 1400000, 550000, 180000, 150000, -620000, 1100000, 0.13,
+  "Base Case", 2160000, 720000, 340000, 240000, -510000, 1800000, 0.10,
+  "Bull Case", 2700000, 900000, 520000, 340000, -400000, 2400000, 0.08
+) %>%
+  mutate(
+    NPV = pmap_dbl(
+      list(fuel, maint, carbon, prod, opex, salv, wacc),
+      ~ compute_npv_scalar(..1, ..2, ..3, ..4, ..5, ..6, ..7)
+    )
+  )
+
+kable(
+  scenario_tbl %>% mutate(NPV = dollar0(NPV)) %>% select(Scenario, NPV),
+  caption = "Scenario comparison"
+)
+```
+
+```{r}
+#| label: fig-scenarios
+ggplot(scenario_tbl, aes(x = Scenario, y = NPV, fill = Scenario)) +
+  geom_col(width = 0.6) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  scale_y_continuous(labels = dollarM) +
+  labs(
+    title = "Bear, Base, and Bull Scenario NPVs",
+    x = NULL,
+    y = "NPV"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+## Final Decision Scorecard
+
+```{r}
+#| label: final-scorecard
+BOARD_THRESHOLD <- 2000000
+var_loss_95 <- npv_mean - var_95
+cvar_loss_95 <- npv_mean - cvar_95
+
+scorecard_tbl <- tibble(
+  Metric = c(
+    "Base-case NPV",
+    "Mean simulated NPV",
+    "Probability NPV > 0",
+    "IRR",
+    "95% VaR loss vs mean",
+    "95% CVaR loss vs mean",
+    "Board VaR threshold",
+    "RAROC (CVaR-based)",
+    "Hurdle rate"
+  ),
+  Value = c(
+    dollar0(npv_base),
+    dollar0(npv_mean),
+    pct1(prob_pos),
+    pct1(irr),
+    dollar0(var_loss_95),
+    dollar0(cvar_loss_95),
+    dollar0(BOARD_THRESHOLD),
+    pct1(raroc_cvar),
+    pct1(HURDLE)
+  )
+)
+
+kable(scorecard_tbl, caption = "Decision scorecard")
+```
+
+## Recommendation
+
+```{r}
+#| label: final-recommendation
+all_pass <- all(
+  npv_base > 0,
+  npv_mean > 0,
+  prob_pos > 0.50,
+  irr > WACC,
+  var_loss_95 < BOARD_THRESHOLD,
+  raroc_cvar > HURDLE
+)
+
+if (all_pass) {
+  cat("Recommendation: INVEST\n\n")
+} else {
+  cat("Recommendation: REJECT or REQUIRE FURTHER REVIEW\n\n")
+}
+
+cat("Why?\n")
+cat("- The base-case NPV is positive.\n")
+cat("- The average simulated NPV is positive.\n")
+cat("- The probability of a positive NPV is above 50%.\n")
+cat("- IRR exceeds the discount rate.\n")
+cat("- The 95% VaR loss is compared against the board threshold.\n")
+cat("- The simplified RAROC exceeds the hurdle rate.\n")
+```
+
+## Key Takeaways
+
+1.  **NPV is the starting point, not the ending point.** A single NPV is useful, but it hides uncertainty.
+2.  **Monte Carlo simulation turns one estimate into a distribution.** That lets us talk about probability, downside, and tail risk.
+3.  **VaR and CVaR are not the same.** VaR gives a cutoff; CVaR gives the average severity beyond that cutoff.
+4.  **RAROC adds a capital-efficiency lens.** It helps connect return to the capital needed to support risk.
+5.  **Scenario analysis is still valuable.** Even with simulation, named scenarios help decision-makers discuss what could go right or wrong.
+
+## Appendix: Full Notes on the Logic
+
+### NPV Logic
+
+For each year, we:
+
+-   estimate operating benefits and costs
+-   compute earnings before tax
+-   apply taxes
+-   add any residual value in the final year
+-   discount the resulting cash flow back to today
+
+Then we subtract the initial investment.
+
+### Simulation Logic
+
+For each simulation, we:
+
+-   draw uncertain inputs from probability distributions
+-   rebuild the 5-year cash flows
+-   discount those cash flows
+-   store the resulting NPV
+
+After many runs, we summarize the distribution.
+
+### VaR and CVaR Logic
+
+At the 95% level:
+
+-   **VaR** is the 5th percentile NPV
+-   **CVaR** is the average NPV among all observations at or below that 5th percentile
+
+That is why CVaR is usually more conservative.
+
+### RAROC Logic in This File
+
+This file uses a simplified educational version of RAROC. In real organizations, the exact formula can differ. What matters here is the intuition:
+
+-   more expected value helps
+-   more required economic capital hurts
+-   higher risk-adjusted return relative to the hurdle rate supports approval
+
+## Suggested Extensions
+
+You could extend this file by adding:
+
+-   correlated simulation inputs using Cholesky decomposition
+-   depreciation and tax shields
+-   financing structure and debt effects
+-   comparison of multiple competing projects

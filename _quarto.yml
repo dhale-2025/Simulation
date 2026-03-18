@@ -16,6 +16,8 @@ book:
     - sc_r.qmd
     - st6_p.qmd
     - st2_r.qmd
+    - investment_case_study_python.qmd
+    - investment_case_study_R.qmd
   downloads: [pdf]
 
 format:
@@ -26,6 +28,7 @@ format:
     css: styles.css
     toc: true
     number-sections: true
+    code-fold: true
   pdf:
     documentclass: book
     toc: true

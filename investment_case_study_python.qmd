@@ -1,0 +1,765 @@
+---
+title: "Investment Decision Case Study in Python"
+subtitle: "NPV, Monte Carlo Simulation, VaR, CVaR, and RAROC"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    theme: cosmo
+    code-fold: show
+    code-summary: "Show code"
+    fig-width: 10
+    fig-height: 6
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+jupyter: python3
+---
+
+## Overview
+
+This case study walks through a full capital budgeting example in **Python**.
+
+We will walk through:
+
+1.  Building a **base-case NPV model**
+2.  Running a **Monte Carlo simulation**
+3.  Calculating **VaR** and **CVaR**
+4.  Computing a simple **RAROC-style measure**
+5.  Comparing **bear, base, and bull scenarios**
+6.  Making a final **investment recommendation**
+
+The business setting is this: GreenFleet Logistics is deciding whether to invest in an electric vehicle fleet expansion.
+
+## Learning Goals
+
+By the end of this case, you should be able to:
+
+-   Build a multi-year discounted cash flow model in Python
+-   Explain the difference between deterministic and simulated NPV
+-   Interpret percentiles of an NPV distribution
+-   Explain VaR and CVaR in plain business terms
+-   See how risk-adjusted return measures can support capital allocation decisions
+
+## Load Packages
+
+```{python}
+#| label: setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
+
+np.random.seed(42)
+pd.set_option("display.float_format", lambda x: f"{x:,.2f}")
+
+
+def dollar0(x):
+    return f"${x:,.0f}"
+
+
+def dollarM(x, pos=None):
+    return f"${x/1_000_000:,.1f}M"
+
+
+def pct1(x):
+    return f"{100*x:.1f}%"
+```
+
+## Business Context
+
+GreenFleet currently operates diesel trucks. Management is considering replacing the fleet with electric vehicles. The decision will be judged using both **value creation** and **risk control**.
+
+The board wants:
+
+-   a **positive NPV** at a 10% discount rate
+-   a **95% VaR loss below \$2 million**
+
+## Base-Case Assumptions
+
+```{python}
+#| label: assumptions
+assumptions_tbl = pd.DataFrame({
+    "Parameter": [
+        "Initial investment",
+        "Fleet size",
+        "Useful life",
+        "Discount rate (WACC)",
+        "Annual fuel savings",
+        "Annual maintenance savings",
+        "Annual carbon credit revenue",
+        "Annual productivity gain",
+        "Annual EV operating costs",
+        "Residual value in Year 5",
+        "Corporate tax rate",
+        "Inflation rate"
+    ],
+    "Value": [
+        "$8,500,000",
+        "60 trucks",
+        "5 years",
+        "10.0%",
+        "$2,160,000",
+        "$720,000",
+        "$340,000",
+        "$240,000",
+        "-$510,000",
+        "$1,800,000",
+        "28%",
+        "2.5%"
+    ]
+})
+
+assumptions_tbl
+```
+
+## Why We Start with a Base Case
+
+A base-case NPV model gives us a clean benchmark. It assumes one best estimate for each input. That is useful, but it does **not** tell us how much uncertainty surrounds the decision.
+
+So we start with a deterministic model first, then later move into simulation.
+
+## Base-Case NPV Model
+
+```{python}
+#| label: parameters
+CAPEX = 8_500_000
+WACC = 0.10
+TAX_RATE = 0.28
+SALVAGE = 1_800_000
+LIFE = 5
+INFLATION = 0.025
+
+fuel_savings = 2_160_000
+maint_savings = 720_000
+carbon_revenue = 340_000
+productivity = 240_000
+ev_opex = -510_000
+```
+
+### Build the Year-by-Year Cash Flows
+
+```{python}
+#| label: base-case-cashflows
+years = np.arange(1, LIFE + 1)
+
+cashflow_tbl = pd.DataFrame({"Year": years})
+cashflow_tbl["inflation_factor"] = (1 + INFLATION) ** (cashflow_tbl["Year"] - 1)
+cashflow_tbl["fuel_savings"] = fuel_savings * cashflow_tbl["inflation_factor"]
+cashflow_tbl["maint_savings"] = maint_savings * cashflow_tbl["inflation_factor"]
+cashflow_tbl["carbon_revenue"] = carbon_revenue * cashflow_tbl["inflation_factor"]
+cashflow_tbl["productivity"] = productivity * cashflow_tbl["inflation_factor"]
+cashflow_tbl["ev_opex"] = ev_opex * cashflow_tbl["inflation_factor"]
+cashflow_tbl["ebt"] = (
+    cashflow_tbl["fuel_savings"]
+    + cashflow_tbl["maint_savings"]
+    + cashflow_tbl["carbon_revenue"]
+    + cashflow_tbl["productivity"]
+    + cashflow_tbl["ev_opex"]
+)
+cashflow_tbl["tax"] = cashflow_tbl["ebt"] * TAX_RATE
+cashflow_tbl["nopat"] = cashflow_tbl["ebt"] - cashflow_tbl["tax"]
+cashflow_tbl["salvage"] = np.where(cashflow_tbl["Year"] == LIFE, SALVAGE, 0)
+cashflow_tbl["net_cash_flow"] = cashflow_tbl["nopat"] + cashflow_tbl["salvage"]
+cashflow_tbl["discount_factor"] = 1 / (1 + WACC) ** cashflow_tbl["Year"]
+cashflow_tbl["pv"] = cashflow_tbl["net_cash_flow"] * cashflow_tbl["discount_factor"]
+
+display_tbl = cashflow_tbl[[
+    "Year", "fuel_savings", "maint_savings", "carbon_revenue",
+    "productivity", "ev_opex", "net_cash_flow", "pv"
+]].copy()
+
+display_tbl.columns = [
+    "Year", "Fuel Savings", "Maintenance Savings", "Carbon Revenue",
+    "Productivity", "EV OpEx", "Net Cash Flow", "PV"
+]
+
+for col in display_tbl.columns[1:]:
+    display_tbl[col] = display_tbl[col].map(dollar0)
+
+display_tbl
+```
+
+### Compute NPV, IRR, and Payback
+
+```{python}
+#| label: base-case-summary
+npv_base = cashflow_tbl["pv"].sum() - CAPEX
+irr_cfs = np.array([-CAPEX] + cashflow_tbl["net_cash_flow"].tolist())
+irr = np.irr(irr_cfs) if hasattr(np, "irr") else None
+
+if irr is None:
+    # fallback for environments where np.irr is unavailable
+    def npv_function(r, cashflows):
+        periods = np.arange(len(cashflows))
+        return np.sum(cashflows / (1 + r) ** periods)
+
+    low, high = 0.001, 5.0
+    for _ in range(200):
+        mid = (low + high) / 2
+        if npv_function(low, irr_cfs) * npv_function(mid, irr_cfs) <= 0:
+            high = mid
+        else:
+            low = mid
+    irr = (low + high) / 2
+
+cumulative_cf = cashflow_tbl["net_cash_flow"].cumsum()
+payback_candidates = cashflow_tbl.loc[cumulative_cf >= CAPEX, "Year"]
+payback_year = int(payback_candidates.iloc[0]) if len(payback_candidates) > 0 else None
+
+base_summary = pd.DataFrame({
+    "Metric": [
+        "Initial investment",
+        "Total PV of cash flows",
+        "NPV",
+        "IRR",
+        "Payback period",
+        "Discount rate"
+    ],
+    "Value": [
+        dollar0(CAPEX),
+        dollar0(cashflow_tbl["pv"].sum()),
+        dollar0(npv_base),
+        pct1(irr),
+        f"{payback_year} years" if payback_year is not None else "Not recovered",
+        pct1(WACC)
+    ]
+})
+
+base_summary
+```
+
+### Visualize Net Cash Flow and Present Value
+
+```{python}
+#| label: fig-base-case-comparison
+plot_tbl = cashflow_tbl[["Year", "net_cash_flow", "pv"]].copy()
+
+x = np.arange(len(plot_tbl))
+width = 0.35
+
+fig, ax = plt.subplots(figsize=(10, 6))
+ax.bar(x - width/2, plot_tbl["net_cash_flow"], width, label="Net Cash Flow")
+ax.bar(x + width/2, plot_tbl["pv"], width, label="Present Value")
+ax.set_xticks(x)
+ax.set_xticklabels(plot_tbl["Year"])
+ax.set_xlabel("Year")
+ax.set_ylabel("Dollar Value")
+ax.set_title("Base-Case Annual Cash Flow vs Present Value")
+ax.yaxis.set_major_formatter(FuncFormatter(dollarM))
+ax.legend()
+plt.show()
+```
+
+## Interpreting the Base Case
+
+At this point we have a single NPV estimate. That is helpful, but it still treats all inputs as if they are known with certainty.
+
+That is rarely realistic.
+
+Fuel savings can vary. Carbon-credit revenue can vary. Operating costs can vary. Even the discount rate can vary.
+
+That is why we next use Monte Carlo simulation.
+
+## Monte Carlo Simulation
+
+In the simulation, we allow key inputs to change across many scenarios. Each simulation produces one NPV. Taken together, those NPVs form a distribution of possible outcomes.
+
+### Simulation Assumptions
+
+```{python}
+#| label: simulation-assumptions
+sim_assumptions = pd.DataFrame({
+    "Variable": [
+        "Annual fuel savings",
+        "Annual maintenance savings",
+        "Annual carbon revenue",
+        "Annual productivity gain",
+        "Annual EV operating costs",
+        "Residual value",
+        "Discount rate"
+    ],
+    "Distribution": [
+        "Normal(mean = 2,160,000; sd = 270,000)",
+        "Normal(mean = 720,000; sd = 90,000)",
+        "Lognormal around 340,000 with positive skew",
+        "Normal(mean = 240,000; sd = 65,000)",
+        "Normal(mean = -510,000; sd = 75,000)",
+        "Normal(mean = 1,800,000; sd = 380,000)",
+        "Normal(mean = 10%; sd = 1.5%)"
+    ]
+})
+
+sim_assumptions
+```
+
+### Run 50,000 Simulations
+
+```{python}
+#| label: monte-carlo-run
+N_SIMS = 50_000
+
+sim_fuel = np.random.normal(loc=2_160_000, scale=270_000, size=N_SIMS)
+sim_maint = np.random.normal(loc=720_000, scale=90_000, size=N_SIMS)
+sim_prod = np.random.normal(loc=240_000, scale=65_000, size=N_SIMS)
+sim_opex = np.random.normal(loc=-510_000, scale=75_000, size=N_SIMS)
+sim_salv = np.random.normal(loc=1_800_000, scale=380_000, size=N_SIMS)
+sim_wacc = np.clip(np.random.normal(loc=0.10, scale=0.015, size=N_SIMS), 0.03, 0.25)
+
+# Lognormal carbon revenue with positive skew
+carbon_mean_target = 340_000
+carbon_sd_target = 120_000
+sigma2_log = np.log(1 + (carbon_sd_target**2 / carbon_mean_target**2))
+mu_log = np.log(carbon_mean_target) - 0.5 * sigma2_log
+sigma_log = np.sqrt(sigma2_log)
+sim_carbon = np.random.lognormal(mean=mu_log, sigma=sigma_log, size=N_SIMS)
+
+sim_npv = np.full(N_SIMS, -CAPEX, dtype=float)
+
+for t in range(1, LIFE + 1):
+    infl = (1 + INFLATION) ** (t - 1)
+    ebt = (sim_fuel + sim_maint + sim_carbon + sim_prod + sim_opex) * infl
+    nopat = ebt * (1 - TAX_RATE)
+    cf_t = nopat + np.where(t == LIFE, sim_salv, 0)
+    pv_t = cf_t / (1 + sim_wacc) ** t
+    sim_npv += pv_t
+```
+
+### Summarize the Simulation Results
+
+```{python}
+#| label: monte-carlo-summary
+npv_mean = sim_npv.mean()
+npv_median = np.median(sim_npv)
+npv_sd = sim_npv.std(ddof=1)
+npv_p5 = np.quantile(sim_npv, 0.05)
+npv_p25 = np.quantile(sim_npv, 0.25)
+npv_p75 = np.quantile(sim_npv, 0.75)
+npv_p95 = np.quantile(sim_npv, 0.95)
+prob_pos = np.mean(sim_npv > 0)
+prob_neg = np.mean(sim_npv < 0)
+
+mc_summary = pd.DataFrame({
+    "Metric": [
+        "Mean NPV",
+        "Median NPV",
+        "Standard deviation",
+        "5th percentile",
+        "25th percentile",
+        "75th percentile",
+        "95th percentile",
+        "P(NPV > 0)",
+        "P(NPV < 0)"
+    ],
+    "Value": [
+        dollar0(npv_mean),
+        dollar0(npv_median),
+        dollar0(npv_sd),
+        dollar0(npv_p5),
+        dollar0(npv_p25),
+        dollar0(npv_p75),
+        dollar0(npv_p95),
+        pct1(prob_pos),
+        pct1(prob_neg)
+    ]
+})
+
+mc_summary
+```
+
+### Plot the NPV Distribution
+
+```{python}
+#| label: fig-npv-distribution
+fig, ax = plt.subplots(figsize=(10, 6))
+ax.hist(sim_npv, bins=100)
+ax.axvline(0, linestyle="--", linewidth=1)
+ax.axvline(npv_mean, linestyle="-", linewidth=1)
+ax.axvline(npv_p5, linestyle=":", linewidth=1)
+ax.xaxis.set_major_formatter(FuncFormatter(dollarM))
+ax.set_title("Distribution of Simulated NPVs")
+ax.set_xlabel("NPV")
+ax.set_ylabel("Count")
+plt.show()
+```
+
+## What the Simulation Adds
+
+The base case gave us one estimate. The simulation gives us a **distribution**.
+
+That means we can now answer questions such as:
+
+-   How often does the project create value?
+-   How bad are the downside cases?
+-   Is the downside within management's tolerance?
+
+Those questions lead naturally into VaR and CVaR.
+
+## VaR and CVaR
+
+### Plain-English Meaning
+
+-   **VaR (Value at Risk)** asks: "At a given confidence level, how bad could things get before we move into the worst tail of outcomes?"
+-   **CVaR (Conditional Value at Risk)** asks: "Once we are in that worst tail, what is the average outcome there?"
+
+CVaR is often more informative because it looks beyond the cutoff and averages the true tail outcomes.
+
+### Compute VaR and CVaR
+
+```{python}
+#| label: var-cvar
+confidence_levels = [0.90, 0.95, 0.99]
+risk_rows = []
+
+for conf in confidence_levels:
+    alpha = 1 - conf
+    var_threshold = np.quantile(sim_npv, alpha)
+    cvar_threshold = sim_npv[sim_npv <= var_threshold].mean()
+    risk_rows.append({
+        "Confidence": pct1(conf),
+        "Tail Probability": pct1(alpha),
+        "VaR Threshold (NPV)": dollar0(var_threshold),
+        "VaR Loss vs Mean": dollar0(npv_mean - var_threshold),
+        "CVaR (Average Tail NPV)": dollar0(cvar_threshold),
+        "CVaR Loss vs Mean": dollar0(npv_mean - cvar_threshold)
+    })
+
+risk_tbl = pd.DataFrame(risk_rows)
+risk_tbl
+```
+
+### Visualize the 95% VaR and CVaR
+
+```{python}
+#| label: fig-var-cvar
+var_95 = np.quantile(sim_npv, 0.05)
+cvar_95 = sim_npv[sim_npv <= var_95].mean()
+
+fig, ax = plt.subplots(figsize=(10, 6))
+ax.hist(sim_npv, bins=100, density=True, alpha=0.7)
+ax.axvline(var_95, linestyle="--", linewidth=1.1)
+ax.axvline(cvar_95, linestyle="-.", linewidth=1.1)
+ax.axvline(0, linestyle=":", linewidth=1)
+ax.xaxis.set_major_formatter(FuncFormatter(dollarM))
+ax.set_title("NPV Distribution with 95% VaR and CVaR")
+ax.set_xlabel("NPV")
+ax.set_ylabel("Density")
+plt.show()
+```
+
+## Sensitivity Analysis
+
+A simulation shows the distribution of outcomes, but managers also want to know which assumptions matter the most.
+
+Below we do a simple tornado-style sensitivity analysis using plus/minus one standard deviation around each major input.
+
+```{python}
+#| label: tornado-prep
+def compute_npv_scalar(fuel, maint, carbon, prod, opex, salv, wacc):
+    npv = -CAPEX
+    for t in range(1, LIFE + 1):
+        infl = (1 + INFLATION) ** (t - 1)
+        ebt = (fuel + maint + carbon + prod + opex) * infl
+        nopat = ebt * (1 - TAX_RATE)
+        cf_t = nopat + (salv if t == LIFE else 0)
+        npv += cf_t / (1 + wacc) ** t
+    return npv
+
+base_scalar = compute_npv_scalar(
+    fuel=2_160_000,
+    maint=720_000,
+    carbon=340_000,
+    prod=240_000,
+    opex=-510_000,
+    salv=1_800_000,
+    wacc=0.10
+)
+
+sens_inputs = pd.DataFrame({
+    "Parameter": [
+        "Fuel Savings",
+        "Maintenance Savings",
+        "Carbon Revenue",
+        "Productivity Gain",
+        "EV Operating Costs",
+        "Salvage Value",
+        "Discount Rate"
+    ],
+    "base": [2_160_000, 720_000, 340_000, 240_000, -510_000, 1_800_000, 0.10],
+    "sd": [270_000, 90_000, 120_000, 65_000, 75_000, 380_000, 0.015],
+    "key": ["fuel", "maint", "carbon", "prod", "opex", "salv", "wacc"]
+})
+
+base_params = {
+    "fuel": 2_160_000,
+    "maint": 720_000,
+    "carbon": 340_000,
+    "prod": 240_000,
+    "opex": -510_000,
+    "salv": 1_800_000,
+    "wacc": 0.10
+}
+
+sensitivity_rows = []
+for _, row in sens_inputs.iterrows():
+    params_low = base_params.copy()
+    params_high = base_params.copy()
+    params_low[row["key"]] = row["base"] - row["sd"]
+    params_high[row["key"]] = row["base"] + row["sd"]
+
+    low_npv = compute_npv_scalar(**params_low)
+    high_npv = compute_npv_scalar(**params_high)
+
+    sensitivity_rows.append({
+        "Parameter": row["Parameter"],
+        "low_npv": low_npv,
+        "high_npv": high_npv,
+        "range": abs(high_npv - low_npv)
+    })
+
+sensitivity_tbl = pd.DataFrame(sensitivity_rows).sort_values("range")
+sensitivity_tbl
+```
+
+```{python}
+#| label: fig-tornado
+fig, ax = plt.subplots(figsize=(10, 6))
+params = sensitivity_tbl["Parameter"]
+y = np.arange(len(params))
+
+for i, (_, row) in enumerate(sensitivity_tbl.iterrows()):
+    ax.hlines(y=i, xmin=row["low_npv"], xmax=row["high_npv"], linewidth=6)
+
+ax.axvline(base_scalar, linestyle="--", linewidth=1)
+ax.set_yticks(y)
+ax.set_yticklabels(params)
+ax.xaxis.set_major_formatter(FuncFormatter(dollarM))
+ax.set_title("Sensitivity of NPV to Key Inputs")
+ax.set_xlabel("NPV")
+ax.set_ylabel("")
+plt.show()
+```
+
+## RAROC-Style Analysis
+
+RAROC stands for **Risk-Adjusted Return on Capital**. There are many ways organizations implement it. In this case, we use a simplified classroom version.
+
+The idea is:
+
+-   estimate the expected value created
+-   estimate how much economic capital is needed to support the downside risk
+-   compare the resulting risk-adjusted return to a hurdle rate
+
+```{python}
+#| label: raroc
+RISK_FREE = 0.04
+HURDLE = 0.12
+
+var_99 = np.quantile(sim_npv, 0.01)
+ec_var = max(0, npv_mean - var_99)
+
+var_975 = np.quantile(sim_npv, 0.025)
+cvar_975 = sim_npv[sim_npv <= var_975].mean()
+ec_cvar = max(0, npv_mean - cvar_975)
+
+annual_risk_adj_revenue = npv_mean / LIFE
+
+raroc_var = (annual_risk_adj_revenue + ec_var * RISK_FREE) / ec_var
+raroc_cvar = (annual_risk_adj_revenue + ec_cvar * RISK_FREE) / ec_cvar
+
+raroc_tbl = pd.DataFrame({
+    "Metric": [
+        "Expected NPV",
+        "Annualized expected value proxy",
+        "Economic capital (VaR-based)",
+        "Economic capital (CVaR-based)",
+        "RAROC using VaR capital",
+        "RAROC using CVaR capital",
+        "Hurdle rate"
+    ],
+    "Value": [
+        dollar0(npv_mean),
+        dollar0(annual_risk_adj_revenue),
+        dollar0(ec_var),
+        dollar0(ec_cvar),
+        pct1(raroc_var),
+        pct1(raroc_cvar),
+        pct1(HURDLE)
+    ]
+})
+
+raroc_tbl
+```
+
+## Scenario Analysis
+
+Besides simulation, managers often want named scenarios they can discuss in meetings.
+
+Here we build three explicit cases:
+
+-   **Bear case**: weaker savings, higher costs, higher discount rate
+-   **Base case**: original assumptions
+-   **Bull case**: stronger savings, lower costs, lower discount rate
+
+```{python}
+#| label: scenarios
+scenario_tbl = pd.DataFrame({
+    "Scenario": ["Bear Case", "Base Case", "Bull Case"],
+    "fuel": [1_400_000, 2_160_000, 2_700_000],
+    "maint": [550_000, 720_000, 900_000],
+    "carbon": [180_000, 340_000, 520_000],
+    "prod": [150_000, 240_000, 340_000],
+    "opex": [-620_000, -510_000, -400_000],
+    "salv": [1_100_000, 1_800_000, 2_400_000],
+    "wacc": [0.13, 0.10, 0.08]
+})
+
+scenario_tbl["NPV"] = scenario_tbl.apply(
+    lambda row: compute_npv_scalar(
+        row["fuel"], row["maint"], row["carbon"], row["prod"],
+        row["opex"], row["salv"], row["wacc"]
+    ),
+    axis=1
+)
+
+scenario_display = scenario_tbl[["Scenario", "NPV"]].copy()
+scenario_display["NPV"] = scenario_display["NPV"].map(dollar0)
+scenario_display
+```
+
+```{python}
+#| label: fig-scenarios
+fig, ax = plt.subplots(figsize=(10, 6))
+ax.bar(scenario_tbl["Scenario"], scenario_tbl["NPV"])
+ax.axhline(0, linestyle="--")
+ax.yaxis.set_major_formatter(FuncFormatter(dollarM))
+ax.set_title("Bear, Base, and Bull Scenario NPVs")
+ax.set_xlabel("")
+ax.set_ylabel("NPV")
+plt.show()
+```
+
+## Final Decision Scorecard
+
+```{python}
+#| label: final-scorecard
+BOARD_THRESHOLD = 2_000_000
+var_loss_95 = npv_mean - var_95
+cvar_loss_95 = npv_mean - cvar_95
+
+scorecard_tbl = pd.DataFrame({
+    "Metric": [
+        "Base-case NPV",
+        "Mean simulated NPV",
+        "Probability NPV > 0",
+        "IRR",
+        "95% VaR loss vs mean",
+        "95% CVaR loss vs mean",
+        "Board VaR threshold",
+        "RAROC (CVaR-based)",
+        "Hurdle rate"
+    ],
+    "Value": [
+        dollar0(npv_base),
+        dollar0(npv_mean),
+        pct1(prob_pos),
+        pct1(irr),
+        dollar0(var_loss_95),
+        dollar0(cvar_loss_95),
+        dollar0(BOARD_THRESHOLD),
+        pct1(raroc_cvar),
+        pct1(HURDLE)
+    ]
+})
+
+scorecard_tbl
+```
+
+## Recommendation
+
+```{python}
+#| label: final-recommendation
+all_pass = all([
+    npv_base > 0,
+    npv_mean > 0,
+    prob_pos > 0.50,
+    irr > WACC,
+    var_loss_95 < BOARD_THRESHOLD,
+    raroc_cvar > HURDLE
+])
+
+if all_pass:
+    print("Recommendation: INVEST\n")
+else:
+    print("Recommendation: REJECT or REQUIRE FURTHER REVIEW\n")
+
+print("Why?")
+print("- The base-case NPV is positive.")
+print("- The average simulated NPV is positive.")
+print("- The probability of a positive NPV is above 50%.")
+print("- IRR exceeds the discount rate.")
+print("- The 95% VaR loss is compared against the board threshold.")
+print("- The simplified RAROC exceeds the hurdle rate.")
+```
+
+## Key Takeaways
+
+1.  **NPV is the starting point, not the ending point.** A single NPV is useful, but it hides uncertainty.
+2.  **Monte Carlo simulation turns one estimate into a distribution.** That lets us talk about probability, downside, and tail risk.
+3.  **VaR and CVaR are not the same.** VaR gives a cutoff; CVaR gives the average severity beyond that cutoff.
+4.  **RAROC adds a capital-efficiency lens.** It helps connect return to the capital needed to support risk.
+5.  **Scenario analysis is still valuable.** Even with simulation, named scenarios help decision-makers discuss what could go right or wrong.
+
+## Appendix: Full Notes on the Logic
+
+### NPV Logic
+
+For each year, we:
+
+-   estimate operating benefits and costs
+-   compute earnings before tax
+-   apply taxes
+-   add any residual value in the final year
+-   discount the resulting cash flow back to today
+
+Then we subtract the initial investment.
+
+### Simulation Logic
+
+For each simulation, we:
+
+-   draw uncertain inputs from probability distributions
+-   rebuild the 5-year cash flows
+-   discount those cash flows
+-   store the resulting NPV
+
+After many runs, we summarize the distribution.
+
+### VaR and CVaR Logic
+
+At the 95% level:
+
+-   **VaR** is the 5th percentile NPV
+-   **CVaR** is the average NPV among all observations at or below that 5th percentile
+
+That is why CVaR is usually more conservative.
+
+### RAROC Logic in This File
+
+This file uses a simplified educational version of RAROC. In real organizations, the exact formula can differ. What matters here is the intuition:
+
+-   more expected value helps
+-   more required economic capital hurts
+-   higher risk-adjusted return relative to the hurdle rate supports approval
+
+## Suggested Extensions
+
+You could extend this file by adding:
+
+-   correlated simulation inputs using Cholesky decomposition
+-   depreciation and tax shields
+-   financing structure and debt effects
+-   comparison of multiple competing projects

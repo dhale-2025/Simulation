@@ -2,4 +2,4 @@
 title: "About"
 ---
 
-This document contains Python and R code covering some of the core concepts in simulation.
+This document contains Python and R code covering some of the core concepts in simulation and risk.

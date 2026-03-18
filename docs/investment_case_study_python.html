@@ -1,0 +1,2155 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.25">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>7&nbsp; Investment Decision Case Study in Python – Simulation</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./investment_case_study_R.html" rel="next">
+<link href="./st2_r.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-7b89279ff1a6dce999919e0e67d4d9ec.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-27c261d06b905028a18691de25d09dde.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a href="./index.html" class="navbar-brand navbar-brand-logo">
+    </a>
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Simulation</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="./index.html" aria-current="page"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+    <a href="./Simulation.pdf" title="Download PDF" class="quarto-navigation-tool px-1" aria-label="Download PDF"><i class="bi bi-file-pdf"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./investment_case_study_python.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Investment Decision Case Study in Python</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header sidebar-header-stacked">
+      <a href="./index.html" class="sidebar-logo-link">
+      </a>
+      </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Simulation and Risk</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./about.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">About</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./sc5_p.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Core Concepts in Simulation (Python)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./sc_r.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Core Concepts in Simulation (R)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./st6_p.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Simulation for Theory Understanding &amp; Model Validation (Python)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./st2_r.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Simulation for Theory Understanding &amp; Model Validation (R)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./investment_case_study_python.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Investment Decision Case Study in Python</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./investment_case_study_R.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Investment Decision Case Study in R</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#overview" id="toc-overview" class="nav-link active" data-scroll-target="#overview"><span class="header-section-number">7.1</span> Overview</a></li>
+  <li><a href="#learning-goals" id="toc-learning-goals" class="nav-link" data-scroll-target="#learning-goals"><span class="header-section-number">7.2</span> Learning Goals</a></li>
+  <li><a href="#load-packages" id="toc-load-packages" class="nav-link" data-scroll-target="#load-packages"><span class="header-section-number">7.3</span> Load Packages</a></li>
+  <li><a href="#business-context" id="toc-business-context" class="nav-link" data-scroll-target="#business-context"><span class="header-section-number">7.4</span> Business Context</a></li>
+  <li><a href="#base-case-assumptions" id="toc-base-case-assumptions" class="nav-link" data-scroll-target="#base-case-assumptions"><span class="header-section-number">7.5</span> Base-Case Assumptions</a></li>
+  <li><a href="#why-we-start-with-a-base-case" id="toc-why-we-start-with-a-base-case" class="nav-link" data-scroll-target="#why-we-start-with-a-base-case"><span class="header-section-number">7.6</span> Why We Start with a Base Case</a></li>
+  <li><a href="#base-case-npv-model" id="toc-base-case-npv-model" class="nav-link" data-scroll-target="#base-case-npv-model"><span class="header-section-number">7.7</span> Base-Case NPV Model</a>
+  <ul class="collapse">
+  <li><a href="#build-the-year-by-year-cash-flows" id="toc-build-the-year-by-year-cash-flows" class="nav-link" data-scroll-target="#build-the-year-by-year-cash-flows"><span class="header-section-number">7.7.1</span> Build the Year-by-Year Cash Flows</a></li>
+  <li><a href="#compute-npv-irr-and-payback" id="toc-compute-npv-irr-and-payback" class="nav-link" data-scroll-target="#compute-npv-irr-and-payback"><span class="header-section-number">7.7.2</span> Compute NPV, IRR, and Payback</a></li>
+  <li><a href="#visualize-net-cash-flow-and-present-value" id="toc-visualize-net-cash-flow-and-present-value" class="nav-link" data-scroll-target="#visualize-net-cash-flow-and-present-value"><span class="header-section-number">7.7.3</span> Visualize Net Cash Flow and Present Value</a></li>
+  </ul></li>
+  <li><a href="#interpreting-the-base-case" id="toc-interpreting-the-base-case" class="nav-link" data-scroll-target="#interpreting-the-base-case"><span class="header-section-number">7.8</span> Interpreting the Base Case</a></li>
+  <li><a href="#monte-carlo-simulation" id="toc-monte-carlo-simulation" class="nav-link" data-scroll-target="#monte-carlo-simulation"><span class="header-section-number">7.9</span> Monte Carlo Simulation</a>
+  <ul class="collapse">
+  <li><a href="#simulation-assumptions" id="toc-simulation-assumptions" class="nav-link" data-scroll-target="#simulation-assumptions"><span class="header-section-number">7.9.1</span> Simulation Assumptions</a></li>
+  <li><a href="#run-50000-simulations" id="toc-run-50000-simulations" class="nav-link" data-scroll-target="#run-50000-simulations"><span class="header-section-number">7.9.2</span> Run 50,000 Simulations</a></li>
+  <li><a href="#summarize-the-simulation-results" id="toc-summarize-the-simulation-results" class="nav-link" data-scroll-target="#summarize-the-simulation-results"><span class="header-section-number">7.9.3</span> Summarize the Simulation Results</a></li>
+  <li><a href="#plot-the-npv-distribution" id="toc-plot-the-npv-distribution" class="nav-link" data-scroll-target="#plot-the-npv-distribution"><span class="header-section-number">7.9.4</span> Plot the NPV Distribution</a></li>
+  </ul></li>
+  <li><a href="#what-the-simulation-adds" id="toc-what-the-simulation-adds" class="nav-link" data-scroll-target="#what-the-simulation-adds"><span class="header-section-number">7.10</span> What the Simulation Adds</a></li>
+  <li><a href="#var-and-cvar" id="toc-var-and-cvar" class="nav-link" data-scroll-target="#var-and-cvar"><span class="header-section-number">7.11</span> VaR and CVaR</a>
+  <ul class="collapse">
+  <li><a href="#plain-english-meaning" id="toc-plain-english-meaning" class="nav-link" data-scroll-target="#plain-english-meaning"><span class="header-section-number">7.11.1</span> Plain-English Meaning</a></li>
+  <li><a href="#compute-var-and-cvar" id="toc-compute-var-and-cvar" class="nav-link" data-scroll-target="#compute-var-and-cvar"><span class="header-section-number">7.11.2</span> Compute VaR and CVaR</a></li>
+  <li><a href="#visualize-the-95-var-and-cvar" id="toc-visualize-the-95-var-and-cvar" class="nav-link" data-scroll-target="#visualize-the-95-var-and-cvar"><span class="header-section-number">7.11.3</span> Visualize the 95% VaR and CVaR</a></li>
+  </ul></li>
+  <li><a href="#sensitivity-analysis" id="toc-sensitivity-analysis" class="nav-link" data-scroll-target="#sensitivity-analysis"><span class="header-section-number">7.12</span> Sensitivity Analysis</a></li>
+  <li><a href="#raroc-style-analysis" id="toc-raroc-style-analysis" class="nav-link" data-scroll-target="#raroc-style-analysis"><span class="header-section-number">7.13</span> RAROC-Style Analysis</a></li>
+  <li><a href="#scenario-analysis" id="toc-scenario-analysis" class="nav-link" data-scroll-target="#scenario-analysis"><span class="header-section-number">7.14</span> Scenario Analysis</a></li>
+  <li><a href="#final-decision-scorecard" id="toc-final-decision-scorecard" class="nav-link" data-scroll-target="#final-decision-scorecard"><span class="header-section-number">7.15</span> Final Decision Scorecard</a></li>
+  <li><a href="#recommendation" id="toc-recommendation" class="nav-link" data-scroll-target="#recommendation"><span class="header-section-number">7.16</span> Recommendation</a></li>
+  <li><a href="#key-takeaways" id="toc-key-takeaways" class="nav-link" data-scroll-target="#key-takeaways"><span class="header-section-number">7.17</span> Key Takeaways</a></li>
+  <li><a href="#appendix-full-notes-on-the-logic" id="toc-appendix-full-notes-on-the-logic" class="nav-link" data-scroll-target="#appendix-full-notes-on-the-logic"><span class="header-section-number">7.18</span> Appendix: Full Notes on the Logic</a>
+  <ul class="collapse">
+  <li><a href="#npv-logic" id="toc-npv-logic" class="nav-link" data-scroll-target="#npv-logic"><span class="header-section-number">7.18.1</span> NPV Logic</a></li>
+  <li><a href="#simulation-logic" id="toc-simulation-logic" class="nav-link" data-scroll-target="#simulation-logic"><span class="header-section-number">7.18.2</span> Simulation Logic</a></li>
+  <li><a href="#var-and-cvar-logic" id="toc-var-and-cvar-logic" class="nav-link" data-scroll-target="#var-and-cvar-logic"><span class="header-section-number">7.18.3</span> VaR and CVaR Logic</a></li>
+  <li><a href="#raroc-logic-in-this-file" id="toc-raroc-logic-in-this-file" class="nav-link" data-scroll-target="#raroc-logic-in-this-file"><span class="header-section-number">7.18.4</span> RAROC Logic in This File</a></li>
+  </ul></li>
+  <li><a href="#suggested-extensions" id="toc-suggested-extensions" class="nav-link" data-scroll-target="#suggested-extensions"><span class="header-section-number">7.19</span> Suggested Extensions</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Investment Decision Case Study in Python</span></h1>
+<p class="subtitle lead">NPV, Monte Carlo Simulation, VaR, CVaR, and RAROC</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="overview" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="overview"><span class="header-section-number">7.1</span> Overview</h2>
+<p>This case study walks through a full capital budgeting example in <strong>Python</strong>.</p>
+<p>We will walk through:</p>
+<ol type="1">
+<li>Building a <strong>base-case NPV model</strong></li>
+<li>Running a <strong>Monte Carlo simulation</strong></li>
+<li>Calculating <strong>VaR</strong> and <strong>CVaR</strong></li>
+<li>Computing a simple <strong>RAROC-style measure</strong></li>
+<li>Comparing <strong>bear, base, and bull scenarios</strong></li>
+<li>Making a final <strong>investment recommendation</strong></li>
+</ol>
+<p>The business setting is this: GreenFleet Logistics is deciding whether to invest in an electric vehicle fleet expansion.</p>
+</section>
+<section id="learning-goals" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="learning-goals"><span class="header-section-number">7.2</span> Learning Goals</h2>
+<p>By the end of this case, you should be able to:</p>
+<ul>
+<li>Build a multi-year discounted cash flow model in Python</li>
+<li>Explain the difference between deterministic and simulated NPV</li>
+<li>Interpret percentiles of an NPV distribution</li>
+<li>Explain VaR and CVaR in plain business terms</li>
+<li>See how risk-adjusted return measures can support capital allocation decisions</li>
+</ul>
+</section>
+<section id="load-packages" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="load-packages"><span class="header-section-number">7.3</span> Load Packages</h2>
+<div id="setup" class="cell" data-execution_count="1">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.ticker <span class="im">import</span> FuncFormatter</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>np.random.seed(<span class="dv">42</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>pd.set_option(<span class="st">"display.float_format"</span>, <span class="kw">lambda</span> x: <span class="ss">f"</span><span class="sc">{</span>x<span class="sc">:,.2f}</span><span class="ss">"</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dollar0(x):</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"$</span><span class="sc">{</span>x<span class="sc">:,.0f}</span><span class="ss">"</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> dollarM(x, pos<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"$</span><span class="sc">{</span>x<span class="op">/</span><span class="dv">1_000_000</span><span class="sc">:,.1f}</span><span class="ss">M"</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pct1(x):</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span><span class="dv">100</span><span class="op">*</span>x<span class="sc">:.1f}</span><span class="ss">%"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="business-context" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="business-context"><span class="header-section-number">7.4</span> Business Context</h2>
+<p>GreenFleet currently operates diesel trucks. Management is considering replacing the fleet with electric vehicles. The decision will be judged using both <strong>value creation</strong> and <strong>risk control</strong>.</p>
+<p>The board wants:</p>
+<ul>
+<li>a <strong>positive NPV</strong> at a 10% discount rate</li>
+<li>a <strong>95% VaR loss below $2 million</strong></li>
+</ul>
+</section>
+<section id="base-case-assumptions" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="base-case-assumptions"><span class="header-section-number">7.5</span> Base-Case Assumptions</h2>
+<div id="cell-assumptions" class="cell" data-execution_count="2">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>assumptions_tbl <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Parameter"</span>: [</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Initial investment"</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Fleet size"</span>,</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Useful life"</span>,</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Discount rate (WACC)"</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual fuel savings"</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual maintenance savings"</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual carbon credit revenue"</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual productivity gain"</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual EV operating costs"</span>,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Residual value in Year 5"</span>,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Corporate tax rate"</span>,</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Inflation rate"</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>: [</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">"$8,500,000"</span>,</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"60 trucks"</span>,</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">"5 years"</span>,</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>        <span class="st">"10.0%"</span>,</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>        <span class="st">"$2,160,000"</span>,</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>        <span class="st">"$720,000"</span>,</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>        <span class="st">"$340,000"</span>,</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>        <span class="st">"$240,000"</span>,</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>        <span class="st">"-$510,000"</span>,</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>        <span class="st">"$1,800,000"</span>,</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>        <span class="st">"28%"</span>,</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>        <span class="st">"2.5%"</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>assumptions_tbl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="assumptions" class="cell-output cell-output-display" data-execution_count="2">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Parameter</th>
+<th data-quarto-table-cell-role="th">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Initial investment</td>
+<td>$8,500,000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Fleet size</td>
+<td>60 trucks</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Useful life</td>
+<td>5 years</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>Discount rate (WACC)</td>
+<td>10.0%</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>Annual fuel savings</td>
+<td>$2,160,000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">5</th>
+<td>Annual maintenance savings</td>
+<td>$720,000</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">6</th>
+<td>Annual carbon credit revenue</td>
+<td>$340,000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">7</th>
+<td>Annual productivity gain</td>
+<td>$240,000</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">8</th>
+<td>Annual EV operating costs</td>
+<td>-$510,000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">9</th>
+<td>Residual value in Year 5</td>
+<td>$1,800,000</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">10</th>
+<td>Corporate tax rate</td>
+<td>28%</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">11</th>
+<td>Inflation rate</td>
+<td>2.5%</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="why-we-start-with-a-base-case" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="why-we-start-with-a-base-case"><span class="header-section-number">7.6</span> Why We Start with a Base Case</h2>
+<p>A base-case NPV model gives us a clean benchmark. It assumes one best estimate for each input. That is useful, but it does <strong>not</strong> tell us how much uncertainty surrounds the decision.</p>
+<p>So we start with a deterministic model first, then later move into simulation.</p>
+</section>
+<section id="base-case-npv-model" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="base-case-npv-model"><span class="header-section-number">7.7</span> Base-Case NPV Model</h2>
+<div id="parameters" class="cell" data-execution_count="3">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>CAPEX <span class="op">=</span> <span class="dv">8_500_000</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>WACC <span class="op">=</span> <span class="fl">0.10</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>TAX_RATE <span class="op">=</span> <span class="fl">0.28</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>SALVAGE <span class="op">=</span> <span class="dv">1_800_000</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>LIFE <span class="op">=</span> <span class="dv">5</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>INFLATION <span class="op">=</span> <span class="fl">0.025</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>fuel_savings <span class="op">=</span> <span class="dv">2_160_000</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>maint_savings <span class="op">=</span> <span class="dv">720_000</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>carbon_revenue <span class="op">=</span> <span class="dv">340_000</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>productivity <span class="op">=</span> <span class="dv">240_000</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>ev_opex <span class="op">=</span> <span class="op">-</span><span class="dv">510_000</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<section id="build-the-year-by-year-cash-flows" class="level3" data-number="7.7.1">
+<h3 data-number="7.7.1" class="anchored" data-anchor-id="build-the-year-by-year-cash-flows"><span class="header-section-number">7.7.1</span> Build the Year-by-Year Cash Flows</h3>
+<div id="cell-base-case-cashflows" class="cell" data-execution_count="4">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>years <span class="op">=</span> np.arange(<span class="dv">1</span>, LIFE <span class="op">+</span> <span class="dv">1</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>cashflow_tbl <span class="op">=</span> pd.DataFrame({<span class="st">"Year"</span>: years})</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"inflation_factor"</span>] <span class="op">=</span> (<span class="dv">1</span> <span class="op">+</span> INFLATION) <span class="op">**</span> (cashflow_tbl[<span class="st">"Year"</span>] <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"fuel_savings"</span>] <span class="op">=</span> fuel_savings <span class="op">*</span> cashflow_tbl[<span class="st">"inflation_factor"</span>]</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"maint_savings"</span>] <span class="op">=</span> maint_savings <span class="op">*</span> cashflow_tbl[<span class="st">"inflation_factor"</span>]</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"carbon_revenue"</span>] <span class="op">=</span> carbon_revenue <span class="op">*</span> cashflow_tbl[<span class="st">"inflation_factor"</span>]</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"productivity"</span>] <span class="op">=</span> productivity <span class="op">*</span> cashflow_tbl[<span class="st">"inflation_factor"</span>]</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"ev_opex"</span>] <span class="op">=</span> ev_opex <span class="op">*</span> cashflow_tbl[<span class="st">"inflation_factor"</span>]</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"ebt"</span>] <span class="op">=</span> (</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    cashflow_tbl[<span class="st">"fuel_savings"</span>]</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">+</span> cashflow_tbl[<span class="st">"maint_savings"</span>]</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="op">+</span> cashflow_tbl[<span class="st">"carbon_revenue"</span>]</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="op">+</span> cashflow_tbl[<span class="st">"productivity"</span>]</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">+</span> cashflow_tbl[<span class="st">"ev_opex"</span>]</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"tax"</span>] <span class="op">=</span> cashflow_tbl[<span class="st">"ebt"</span>] <span class="op">*</span> TAX_RATE</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"nopat"</span>] <span class="op">=</span> cashflow_tbl[<span class="st">"ebt"</span>] <span class="op">-</span> cashflow_tbl[<span class="st">"tax"</span>]</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"salvage"</span>] <span class="op">=</span> np.where(cashflow_tbl[<span class="st">"Year"</span>] <span class="op">==</span> LIFE, SALVAGE, <span class="dv">0</span>)</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"net_cash_flow"</span>] <span class="op">=</span> cashflow_tbl[<span class="st">"nopat"</span>] <span class="op">+</span> cashflow_tbl[<span class="st">"salvage"</span>]</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"discount_factor"</span>] <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> WACC) <span class="op">**</span> cashflow_tbl[<span class="st">"Year"</span>]</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>cashflow_tbl[<span class="st">"pv"</span>] <span class="op">=</span> cashflow_tbl[<span class="st">"net_cash_flow"</span>] <span class="op">*</span> cashflow_tbl[<span class="st">"discount_factor"</span>]</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>display_tbl <span class="op">=</span> cashflow_tbl[[</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Year"</span>, <span class="st">"fuel_savings"</span>, <span class="st">"maint_savings"</span>, <span class="st">"carbon_revenue"</span>,</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    <span class="st">"productivity"</span>, <span class="st">"ev_opex"</span>, <span class="st">"net_cash_flow"</span>, <span class="st">"pv"</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>]].copy()</span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>display_tbl.columns <span class="op">=</span> [</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Year"</span>, <span class="st">"Fuel Savings"</span>, <span class="st">"Maintenance Savings"</span>, <span class="st">"Carbon Revenue"</span>,</span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Productivity"</span>, <span class="st">"EV OpEx"</span>, <span class="st">"Net Cash Flow"</span>, <span class="st">"PV"</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> col <span class="kw">in</span> display_tbl.columns[<span class="dv">1</span>:]:</span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>    display_tbl[col] <span class="op">=</span> display_tbl[col].<span class="bu">map</span>(dollar0)</span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>display_tbl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="base-case-cashflows" class="cell-output cell-output-display" data-execution_count="4">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Year</th>
+<th data-quarto-table-cell-role="th">Fuel Savings</th>
+<th data-quarto-table-cell-role="th">Maintenance Savings</th>
+<th data-quarto-table-cell-role="th">Carbon Revenue</th>
+<th data-quarto-table-cell-role="th">Productivity</th>
+<th data-quarto-table-cell-role="th">EV OpEx</th>
+<th data-quarto-table-cell-role="th">Net Cash Flow</th>
+<th data-quarto-table-cell-role="th">PV</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>1</td>
+<td>$2,160,000</td>
+<td>$720,000</td>
+<td>$340,000</td>
+<td>$240,000</td>
+<td>$-510,000</td>
+<td>$2,124,000</td>
+<td>$1,930,909</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>2</td>
+<td>$2,214,000</td>
+<td>$738,000</td>
+<td>$348,500</td>
+<td>$246,000</td>
+<td>$-522,750</td>
+<td>$2,177,100</td>
+<td>$1,799,256</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>3</td>
+<td>$2,269,350</td>
+<td>$756,450</td>
+<td>$357,212</td>
+<td>$252,150</td>
+<td>$-535,819</td>
+<td>$2,231,528</td>
+<td>$1,676,580</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>4</td>
+<td>$2,326,084</td>
+<td>$775,361</td>
+<td>$366,143</td>
+<td>$258,454</td>
+<td>$-549,214</td>
+<td>$2,287,316</td>
+<td>$1,562,267</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>5</td>
+<td>$2,384,236</td>
+<td>$794,745</td>
+<td>$375,296</td>
+<td>$264,915</td>
+<td>$-562,945</td>
+<td>$4,144,499</td>
+<td>$2,573,408</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="compute-npv-irr-and-payback" class="level3" data-number="7.7.2">
+<h3 data-number="7.7.2" class="anchored" data-anchor-id="compute-npv-irr-and-payback"><span class="header-section-number">7.7.2</span> Compute NPV, IRR, and Payback</h3>
+<div id="cell-base-case-summary" class="cell" data-execution_count="5">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>npv_base <span class="op">=</span> cashflow_tbl[<span class="st">"pv"</span>].<span class="bu">sum</span>() <span class="op">-</span> CAPEX</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>irr_cfs <span class="op">=</span> np.array([<span class="op">-</span>CAPEX] <span class="op">+</span> cashflow_tbl[<span class="st">"net_cash_flow"</span>].tolist())</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>irr <span class="op">=</span> np.irr(irr_cfs) <span class="cf">if</span> <span class="bu">hasattr</span>(np, <span class="st">"irr"</span>) <span class="cf">else</span> <span class="va">None</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> irr <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># fallback for environments where np.irr is unavailable</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> npv_function(r, cashflows):</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>        periods <span class="op">=</span> np.arange(<span class="bu">len</span>(cashflows))</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> np.<span class="bu">sum</span>(cashflows <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> r) <span class="op">**</span> periods)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    low, high <span class="op">=</span> <span class="fl">0.001</span>, <span class="fl">5.0</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">200</span>):</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>        mid <span class="op">=</span> (low <span class="op">+</span> high) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> npv_function(low, irr_cfs) <span class="op">*</span> npv_function(mid, irr_cfs) <span class="op">&lt;=</span> <span class="dv">0</span>:</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>            high <span class="op">=</span> mid</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>            low <span class="op">=</span> mid</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    irr <span class="op">=</span> (low <span class="op">+</span> high) <span class="op">/</span> <span class="dv">2</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>cumulative_cf <span class="op">=</span> cashflow_tbl[<span class="st">"net_cash_flow"</span>].cumsum()</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>payback_candidates <span class="op">=</span> cashflow_tbl.loc[cumulative_cf <span class="op">&gt;=</span> CAPEX, <span class="st">"Year"</span>]</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>payback_year <span class="op">=</span> <span class="bu">int</span>(payback_candidates.iloc[<span class="dv">0</span>]) <span class="cf">if</span> <span class="bu">len</span>(payback_candidates) <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="va">None</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>base_summary <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Metric"</span>: [</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Initial investment"</span>,</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Total PV of cash flows"</span>,</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>        <span class="st">"NPV"</span>,</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>        <span class="st">"IRR"</span>,</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Payback period"</span>,</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Discount rate"</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>: [</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>        dollar0(CAPEX),</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>        dollar0(cashflow_tbl[<span class="st">"pv"</span>].<span class="bu">sum</span>()),</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_base),</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>        pct1(irr),</span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>payback_year<span class="sc">}</span><span class="ss"> years"</span> <span class="cf">if</span> payback_year <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="cf">else</span> <span class="st">"Not recovered"</span>,</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>        pct1(WACC)</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>base_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="base-case-summary" class="cell-output cell-output-display" data-execution_count="5">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Metric</th>
+<th data-quarto-table-cell-role="th">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Initial investment</td>
+<td>$8,500,000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Total PV of cash flows</td>
+<td>$9,542,420</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>NPV</td>
+<td>$1,042,420</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>IRR</td>
+<td>14.2%</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>Payback period</td>
+<td>4 years</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">5</th>
+<td>Discount rate</td>
+<td>10.0%</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="visualize-net-cash-flow-and-present-value" class="level3" data-number="7.7.3">
+<h3 data-number="7.7.3" class="anchored" data-anchor-id="visualize-net-cash-flow-and-present-value"><span class="header-section-number">7.7.3</span> Visualize Net Cash Flow and Present Value</h3>
+<div id="cell-fig-base-case-comparison" class="cell" data-execution_count="6">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>plot_tbl <span class="op">=</span> cashflow_tbl[[<span class="st">"Year"</span>, <span class="st">"net_cash_flow"</span>, <span class="st">"pv"</span>]].copy()</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.arange(<span class="bu">len</span>(plot_tbl))</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>width <span class="op">=</span> <span class="fl">0.35</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>ax.bar(x <span class="op">-</span> width<span class="op">/</span><span class="dv">2</span>, plot_tbl[<span class="st">"net_cash_flow"</span>], width, label<span class="op">=</span><span class="st">"Net Cash Flow"</span>)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>ax.bar(x <span class="op">+</span> width<span class="op">/</span><span class="dv">2</span>, plot_tbl[<span class="st">"pv"</span>], width, label<span class="op">=</span><span class="st">"Present Value"</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(x)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>ax.set_xticklabels(plot_tbl[<span class="st">"Year"</span>])</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Year"</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Dollar Value"</span>)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Base-Case Annual Cash Flow vs Present Value"</span>)</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>ax.yaxis.set_major_formatter(FuncFormatter(dollarM))</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>ax.legend()</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-base-case-comparison" class="quarto-float quarto-figure quarto-figure-center anchored" height="523" width="832">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-base-case-comparison-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="investment_case_study_python_files/figure-html/fig-base-case-comparison-output-1.png" id="fig-base-case-comparison" width="832" height="523" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig quarto-uncaptioned" id="fig-base-case-comparison-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.1
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="interpreting-the-base-case" class="level2" data-number="7.8">
+<h2 data-number="7.8" class="anchored" data-anchor-id="interpreting-the-base-case"><span class="header-section-number">7.8</span> Interpreting the Base Case</h2>
+<p>At this point we have a single NPV estimate. That is helpful, but it still treats all inputs as if they are known with certainty.</p>
+<p>That is rarely realistic.</p>
+<p>Fuel savings can vary. Carbon-credit revenue can vary. Operating costs can vary. Even the discount rate can vary.</p>
+<p>That is why we next use Monte Carlo simulation.</p>
+</section>
+<section id="monte-carlo-simulation" class="level2" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="monte-carlo-simulation"><span class="header-section-number">7.9</span> Monte Carlo Simulation</h2>
+<p>In the simulation, we allow key inputs to change across many scenarios. Each simulation produces one NPV. Taken together, those NPVs form a distribution of possible outcomes.</p>
+<section id="simulation-assumptions" class="level3" data-number="7.9.1">
+<h3 data-number="7.9.1" class="anchored" data-anchor-id="simulation-assumptions"><span class="header-section-number">7.9.1</span> Simulation Assumptions</h3>
+<div id="cell-simulation-assumptions" class="cell" data-execution_count="7">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>sim_assumptions <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Variable"</span>: [</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual fuel savings"</span>,</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual maintenance savings"</span>,</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual carbon revenue"</span>,</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual productivity gain"</span>,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annual EV operating costs"</span>,</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Residual value"</span>,</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Discount rate"</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Distribution"</span>: [</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Normal(mean = 2,160,000; sd = 270,000)"</span>,</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Normal(mean = 720,000; sd = 90,000)"</span>,</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Lognormal around 340,000 with positive skew"</span>,</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Normal(mean = 240,000; sd = 65,000)"</span>,</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Normal(mean = -510,000; sd = 75,000)"</span>,</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Normal(mean = 1,800,000; sd = 380,000)"</span>,</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Normal(mean = 10%; sd = 1.5%)"</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>sim_assumptions</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="simulation-assumptions" class="cell-output cell-output-display" data-execution_count="7">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Variable</th>
+<th data-quarto-table-cell-role="th">Distribution</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Annual fuel savings</td>
+<td>Normal(mean = 2,160,000; sd = 270,000)</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Annual maintenance savings</td>
+<td>Normal(mean = 720,000; sd = 90,000)</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Annual carbon revenue</td>
+<td>Lognormal around 340,000 with positive skew</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>Annual productivity gain</td>
+<td>Normal(mean = 240,000; sd = 65,000)</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>Annual EV operating costs</td>
+<td>Normal(mean = -510,000; sd = 75,000)</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">5</th>
+<td>Residual value</td>
+<td>Normal(mean = 1,800,000; sd = 380,000)</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">6</th>
+<td>Discount rate</td>
+<td>Normal(mean = 10%; sd = 1.5%)</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="run-50000-simulations" class="level3" data-number="7.9.2">
+<h3 data-number="7.9.2" class="anchored" data-anchor-id="run-50000-simulations"><span class="header-section-number">7.9.2</span> Run 50,000 Simulations</h3>
+<div id="monte-carlo-run" class="cell" data-execution_count="8">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>N_SIMS <span class="op">=</span> <span class="dv">50_000</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>sim_fuel <span class="op">=</span> np.random.normal(loc<span class="op">=</span><span class="dv">2_160_000</span>, scale<span class="op">=</span><span class="dv">270_000</span>, size<span class="op">=</span>N_SIMS)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>sim_maint <span class="op">=</span> np.random.normal(loc<span class="op">=</span><span class="dv">720_000</span>, scale<span class="op">=</span><span class="dv">90_000</span>, size<span class="op">=</span>N_SIMS)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>sim_prod <span class="op">=</span> np.random.normal(loc<span class="op">=</span><span class="dv">240_000</span>, scale<span class="op">=</span><span class="dv">65_000</span>, size<span class="op">=</span>N_SIMS)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>sim_opex <span class="op">=</span> np.random.normal(loc<span class="op">=-</span><span class="dv">510_000</span>, scale<span class="op">=</span><span class="dv">75_000</span>, size<span class="op">=</span>N_SIMS)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>sim_salv <span class="op">=</span> np.random.normal(loc<span class="op">=</span><span class="dv">1_800_000</span>, scale<span class="op">=</span><span class="dv">380_000</span>, size<span class="op">=</span>N_SIMS)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>sim_wacc <span class="op">=</span> np.clip(np.random.normal(loc<span class="op">=</span><span class="fl">0.10</span>, scale<span class="op">=</span><span class="fl">0.015</span>, size<span class="op">=</span>N_SIMS), <span class="fl">0.03</span>, <span class="fl">0.25</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Lognormal carbon revenue with positive skew</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>carbon_mean_target <span class="op">=</span> <span class="dv">340_000</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>carbon_sd_target <span class="op">=</span> <span class="dv">120_000</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>sigma2_log <span class="op">=</span> np.log(<span class="dv">1</span> <span class="op">+</span> (carbon_sd_target<span class="op">**</span><span class="dv">2</span> <span class="op">/</span> carbon_mean_target<span class="op">**</span><span class="dv">2</span>))</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>mu_log <span class="op">=</span> np.log(carbon_mean_target) <span class="op">-</span> <span class="fl">0.5</span> <span class="op">*</span> sigma2_log</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>sigma_log <span class="op">=</span> np.sqrt(sigma2_log)</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>sim_carbon <span class="op">=</span> np.random.lognormal(mean<span class="op">=</span>mu_log, sigma<span class="op">=</span>sigma_log, size<span class="op">=</span>N_SIMS)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>sim_npv <span class="op">=</span> np.full(N_SIMS, <span class="op">-</span>CAPEX, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, LIFE <span class="op">+</span> <span class="dv">1</span>):</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>    infl <span class="op">=</span> (<span class="dv">1</span> <span class="op">+</span> INFLATION) <span class="op">**</span> (t <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    ebt <span class="op">=</span> (sim_fuel <span class="op">+</span> sim_maint <span class="op">+</span> sim_carbon <span class="op">+</span> sim_prod <span class="op">+</span> sim_opex) <span class="op">*</span> infl</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>    nopat <span class="op">=</span> ebt <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> TAX_RATE)</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>    cf_t <span class="op">=</span> nopat <span class="op">+</span> np.where(t <span class="op">==</span> LIFE, sim_salv, <span class="dv">0</span>)</span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>    pv_t <span class="op">=</span> cf_t <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> sim_wacc) <span class="op">**</span> t</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>    sim_npv <span class="op">+=</span> pv_t</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+<section id="summarize-the-simulation-results" class="level3" data-number="7.9.3">
+<h3 data-number="7.9.3" class="anchored" data-anchor-id="summarize-the-simulation-results"><span class="header-section-number">7.9.3</span> Summarize the Simulation Results</h3>
+<div id="cell-monte-carlo-summary" class="cell" data-execution_count="9">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>npv_mean <span class="op">=</span> sim_npv.mean()</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>npv_median <span class="op">=</span> np.median(sim_npv)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>npv_sd <span class="op">=</span> sim_npv.std(ddof<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>npv_p5 <span class="op">=</span> np.quantile(sim_npv, <span class="fl">0.05</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>npv_p25 <span class="op">=</span> np.quantile(sim_npv, <span class="fl">0.25</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>npv_p75 <span class="op">=</span> np.quantile(sim_npv, <span class="fl">0.75</span>)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>npv_p95 <span class="op">=</span> np.quantile(sim_npv, <span class="fl">0.95</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>prob_pos <span class="op">=</span> np.mean(sim_npv <span class="op">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>prob_neg <span class="op">=</span> np.mean(sim_npv <span class="op">&lt;</span> <span class="dv">0</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>mc_summary <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Metric"</span>: [</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Mean NPV"</span>,</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Median NPV"</span>,</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Standard deviation"</span>,</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>        <span class="st">"5th percentile"</span>,</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>        <span class="st">"25th percentile"</span>,</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"75th percentile"</span>,</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">"95th percentile"</span>,</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>        <span class="st">"P(NPV &gt; 0)"</span>,</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>        <span class="st">"P(NPV &lt; 0)"</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>: [</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_mean),</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_median),</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_sd),</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_p5),</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_p25),</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_p75),</span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_p95),</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>        pct1(prob_pos),</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>        pct1(prob_neg)</span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>mc_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="monte-carlo-summary" class="cell-output cell-output-display" data-execution_count="9">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Metric</th>
+<th data-quarto-table-cell-role="th">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Mean NPV</td>
+<td>$1,053,761</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Median NPV</td>
+<td>$1,036,707</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Standard deviation</td>
+<td>$1,042,802</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>5th percentile</td>
+<td>$-626,203</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>25th percentile</td>
+<td>$344,398</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">5</th>
+<td>75th percentile</td>
+<td>$1,749,046</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">6</th>
+<td>95th percentile</td>
+<td>$2,791,327</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">7</th>
+<td>P(NPV &gt; 0)</td>
+<td>84.4%</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">8</th>
+<td>P(NPV &lt; 0)</td>
+<td>15.6%</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="plot-the-npv-distribution" class="level3" data-number="7.9.4">
+<h3 data-number="7.9.4" class="anchored" data-anchor-id="plot-the-npv-distribution"><span class="header-section-number">7.9.4</span> Plot the NPV Distribution</h3>
+<div id="cell-fig-npv-distribution" class="cell" data-execution_count="10">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>ax.hist(sim_npv, bins<span class="op">=</span><span class="dv">100</span>)</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>ax.axvline(<span class="dv">0</span>, linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>ax.axvline(npv_mean, linestyle<span class="op">=</span><span class="st">"-"</span>, linewidth<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>ax.axvline(npv_p5, linestyle<span class="op">=</span><span class="st">":"</span>, linewidth<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>ax.xaxis.set_major_formatter(FuncFormatter(dollarM))</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Distribution of Simulated NPVs"</span>)</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"NPV"</span>)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Count"</span>)</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-npv-distribution" class="quarto-float quarto-figure quarto-figure-center anchored" height="523" width="825">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-npv-distribution-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="investment_case_study_python_files/figure-html/fig-npv-distribution-output-1.png" id="fig-npv-distribution" width="825" height="523" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig quarto-uncaptioned" id="fig-npv-distribution-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.2
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="what-the-simulation-adds" class="level2" data-number="7.10">
+<h2 data-number="7.10" class="anchored" data-anchor-id="what-the-simulation-adds"><span class="header-section-number">7.10</span> What the Simulation Adds</h2>
+<p>The base case gave us one estimate. The simulation gives us a <strong>distribution</strong>.</p>
+<p>That means we can now answer questions such as:</p>
+<ul>
+<li>How often does the project create value?</li>
+<li>How bad are the downside cases?</li>
+<li>Is the downside within management’s tolerance?</li>
+</ul>
+<p>Those questions lead naturally into VaR and CVaR.</p>
+</section>
+<section id="var-and-cvar" class="level2" data-number="7.11">
+<h2 data-number="7.11" class="anchored" data-anchor-id="var-and-cvar"><span class="header-section-number">7.11</span> VaR and CVaR</h2>
+<section id="plain-english-meaning" class="level3" data-number="7.11.1">
+<h3 data-number="7.11.1" class="anchored" data-anchor-id="plain-english-meaning"><span class="header-section-number">7.11.1</span> Plain-English Meaning</h3>
+<ul>
+<li><strong>VaR (Value at Risk)</strong> asks: “At a given confidence level, how bad could things get before we move into the worst tail of outcomes?”</li>
+<li><strong>CVaR (Conditional Value at Risk)</strong> asks: “Once we are in that worst tail, what is the average outcome there?”</li>
+</ul>
+<p>CVaR is often more informative because it looks beyond the cutoff and averages the true tail outcomes.</p>
+</section>
+<section id="compute-var-and-cvar" class="level3" data-number="7.11.2">
+<h3 data-number="7.11.2" class="anchored" data-anchor-id="compute-var-and-cvar"><span class="header-section-number">7.11.2</span> Compute VaR and CVaR</h3>
+<div id="cell-var-cvar" class="cell" data-execution_count="11">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>confidence_levels <span class="op">=</span> [<span class="fl">0.90</span>, <span class="fl">0.95</span>, <span class="fl">0.99</span>]</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>risk_rows <span class="op">=</span> []</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> conf <span class="kw">in</span> confidence_levels:</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    alpha <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> conf</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    var_threshold <span class="op">=</span> np.quantile(sim_npv, alpha)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    cvar_threshold <span class="op">=</span> sim_npv[sim_npv <span class="op">&lt;=</span> var_threshold].mean()</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    risk_rows.append({</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Confidence"</span>: pct1(conf),</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Tail Probability"</span>: pct1(alpha),</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"VaR Threshold (NPV)"</span>: dollar0(var_threshold),</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"VaR Loss vs Mean"</span>: dollar0(npv_mean <span class="op">-</span> var_threshold),</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">"CVaR (Average Tail NPV)"</span>: dollar0(cvar_threshold),</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"CVaR Loss vs Mean"</span>: dollar0(npv_mean <span class="op">-</span> cvar_threshold)</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>risk_tbl <span class="op">=</span> pd.DataFrame(risk_rows)</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>risk_tbl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="var-cvar" class="cell-output cell-output-display" data-execution_count="11">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Confidence</th>
+<th data-quarto-table-cell-role="th">Tail Probability</th>
+<th data-quarto-table-cell-role="th">VaR Threshold (NPV)</th>
+<th data-quarto-table-cell-role="th">VaR Loss vs Mean</th>
+<th data-quarto-table-cell-role="th">CVaR (Average Tail NPV)</th>
+<th data-quarto-table-cell-role="th">CVaR Loss vs Mean</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>90.0%</td>
+<td>10.0%</td>
+<td>$-266,307</td>
+<td>$1,320,069</td>
+<td>$-730,722</td>
+<td>$1,784,483</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>95.0%</td>
+<td>5.0%</td>
+<td>$-626,203</td>
+<td>$1,679,964</td>
+<td>$-1,029,757</td>
+<td>$2,083,518</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>99.0%</td>
+<td>1.0%</td>
+<td>$-1,276,845</td>
+<td>$2,330,606</td>
+<td>$-1,614,987</td>
+<td>$2,668,749</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="visualize-the-95-var-and-cvar" class="level3" data-number="7.11.3">
+<h3 data-number="7.11.3" class="anchored" data-anchor-id="visualize-the-95-var-and-cvar"><span class="header-section-number">7.11.3</span> Visualize the 95% VaR and CVaR</h3>
+<div id="cell-fig-var-cvar" class="cell" data-execution_count="12">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>var_95 <span class="op">=</span> np.quantile(sim_npv, <span class="fl">0.05</span>)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>cvar_95 <span class="op">=</span> sim_npv[sim_npv <span class="op">&lt;=</span> var_95].mean()</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>ax.hist(sim_npv, bins<span class="op">=</span><span class="dv">100</span>, density<span class="op">=</span><span class="va">True</span>, alpha<span class="op">=</span><span class="fl">0.7</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>ax.axvline(var_95, linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="fl">1.1</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>ax.axvline(cvar_95, linestyle<span class="op">=</span><span class="st">"-."</span>, linewidth<span class="op">=</span><span class="fl">1.1</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>ax.axvline(<span class="dv">0</span>, linestyle<span class="op">=</span><span class="st">":"</span>, linewidth<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>ax.xaxis.set_major_formatter(FuncFormatter(dollarM))</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"NPV Distribution with 95% VaR and CVaR"</span>)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"NPV"</span>)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Density"</span>)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-var-cvar" class="quarto-float quarto-figure quarto-figure-center anchored" height="523" width="812">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-var-cvar-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="investment_case_study_python_files/figure-html/fig-var-cvar-output-1.png" id="fig-var-cvar" width="812" height="523" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig quarto-uncaptioned" id="fig-var-cvar-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.3
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="sensitivity-analysis" class="level2" data-number="7.12">
+<h2 data-number="7.12" class="anchored" data-anchor-id="sensitivity-analysis"><span class="header-section-number">7.12</span> Sensitivity Analysis</h2>
+<p>A simulation shows the distribution of outcomes, but managers also want to know which assumptions matter the most.</p>
+<p>Below we do a simple tornado-style sensitivity analysis using plus/minus one standard deviation around each major input.</p>
+<div id="cell-tornado-prep" class="cell" data-execution_count="13">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compute_npv_scalar(fuel, maint, carbon, prod, opex, salv, wacc):</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    npv <span class="op">=</span> <span class="op">-</span>CAPEX</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, LIFE <span class="op">+</span> <span class="dv">1</span>):</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>        infl <span class="op">=</span> (<span class="dv">1</span> <span class="op">+</span> INFLATION) <span class="op">**</span> (t <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>        ebt <span class="op">=</span> (fuel <span class="op">+</span> maint <span class="op">+</span> carbon <span class="op">+</span> prod <span class="op">+</span> opex) <span class="op">*</span> infl</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        nopat <span class="op">=</span> ebt <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> TAX_RATE)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>        cf_t <span class="op">=</span> nopat <span class="op">+</span> (salv <span class="cf">if</span> t <span class="op">==</span> LIFE <span class="cf">else</span> <span class="dv">0</span>)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>        npv <span class="op">+=</span> cf_t <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> wacc) <span class="op">**</span> t</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> npv</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>base_scalar <span class="op">=</span> compute_npv_scalar(</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    fuel<span class="op">=</span><span class="dv">2_160_000</span>,</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    maint<span class="op">=</span><span class="dv">720_000</span>,</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    carbon<span class="op">=</span><span class="dv">340_000</span>,</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>    prod<span class="op">=</span><span class="dv">240_000</span>,</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>    opex<span class="op">=-</span><span class="dv">510_000</span>,</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    salv<span class="op">=</span><span class="dv">1_800_000</span>,</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>    wacc<span class="op">=</span><span class="fl">0.10</span></span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>sens_inputs <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Parameter"</span>: [</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Fuel Savings"</span>,</span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Maintenance Savings"</span>,</span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Carbon Revenue"</span>,</span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Productivity Gain"</span>,</span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a>        <span class="st">"EV Operating Costs"</span>,</span>
+<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Salvage Value"</span>,</span>
+<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Discount Rate"</span></span>
+<span id="cb13-30"><a href="#cb13-30" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb13-31"><a href="#cb13-31" aria-hidden="true" tabindex="-1"></a>    <span class="st">"base"</span>: [<span class="dv">2_160_000</span>, <span class="dv">720_000</span>, <span class="dv">340_000</span>, <span class="dv">240_000</span>, <span class="op">-</span><span class="dv">510_000</span>, <span class="dv">1_800_000</span>, <span class="fl">0.10</span>],</span>
+<span id="cb13-32"><a href="#cb13-32" aria-hidden="true" tabindex="-1"></a>    <span class="st">"sd"</span>: [<span class="dv">270_000</span>, <span class="dv">90_000</span>, <span class="dv">120_000</span>, <span class="dv">65_000</span>, <span class="dv">75_000</span>, <span class="dv">380_000</span>, <span class="fl">0.015</span>],</span>
+<span id="cb13-33"><a href="#cb13-33" aria-hidden="true" tabindex="-1"></a>    <span class="st">"key"</span>: [<span class="st">"fuel"</span>, <span class="st">"maint"</span>, <span class="st">"carbon"</span>, <span class="st">"prod"</span>, <span class="st">"opex"</span>, <span class="st">"salv"</span>, <span class="st">"wacc"</span>]</span>
+<span id="cb13-34"><a href="#cb13-34" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb13-35"><a href="#cb13-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-36"><a href="#cb13-36" aria-hidden="true" tabindex="-1"></a>base_params <span class="op">=</span> {</span>
+<span id="cb13-37"><a href="#cb13-37" aria-hidden="true" tabindex="-1"></a>    <span class="st">"fuel"</span>: <span class="dv">2_160_000</span>,</span>
+<span id="cb13-38"><a href="#cb13-38" aria-hidden="true" tabindex="-1"></a>    <span class="st">"maint"</span>: <span class="dv">720_000</span>,</span>
+<span id="cb13-39"><a href="#cb13-39" aria-hidden="true" tabindex="-1"></a>    <span class="st">"carbon"</span>: <span class="dv">340_000</span>,</span>
+<span id="cb13-40"><a href="#cb13-40" aria-hidden="true" tabindex="-1"></a>    <span class="st">"prod"</span>: <span class="dv">240_000</span>,</span>
+<span id="cb13-41"><a href="#cb13-41" aria-hidden="true" tabindex="-1"></a>    <span class="st">"opex"</span>: <span class="op">-</span><span class="dv">510_000</span>,</span>
+<span id="cb13-42"><a href="#cb13-42" aria-hidden="true" tabindex="-1"></a>    <span class="st">"salv"</span>: <span class="dv">1_800_000</span>,</span>
+<span id="cb13-43"><a href="#cb13-43" aria-hidden="true" tabindex="-1"></a>    <span class="st">"wacc"</span>: <span class="fl">0.10</span></span>
+<span id="cb13-44"><a href="#cb13-44" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-45"><a href="#cb13-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-46"><a href="#cb13-46" aria-hidden="true" tabindex="-1"></a>sensitivity_rows <span class="op">=</span> []</span>
+<span id="cb13-47"><a href="#cb13-47" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> _, row <span class="kw">in</span> sens_inputs.iterrows():</span>
+<span id="cb13-48"><a href="#cb13-48" aria-hidden="true" tabindex="-1"></a>    params_low <span class="op">=</span> base_params.copy()</span>
+<span id="cb13-49"><a href="#cb13-49" aria-hidden="true" tabindex="-1"></a>    params_high <span class="op">=</span> base_params.copy()</span>
+<span id="cb13-50"><a href="#cb13-50" aria-hidden="true" tabindex="-1"></a>    params_low[row[<span class="st">"key"</span>]] <span class="op">=</span> row[<span class="st">"base"</span>] <span class="op">-</span> row[<span class="st">"sd"</span>]</span>
+<span id="cb13-51"><a href="#cb13-51" aria-hidden="true" tabindex="-1"></a>    params_high[row[<span class="st">"key"</span>]] <span class="op">=</span> row[<span class="st">"base"</span>] <span class="op">+</span> row[<span class="st">"sd"</span>]</span>
+<span id="cb13-52"><a href="#cb13-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-53"><a href="#cb13-53" aria-hidden="true" tabindex="-1"></a>    low_npv <span class="op">=</span> compute_npv_scalar(<span class="op">**</span>params_low)</span>
+<span id="cb13-54"><a href="#cb13-54" aria-hidden="true" tabindex="-1"></a>    high_npv <span class="op">=</span> compute_npv_scalar(<span class="op">**</span>params_high)</span>
+<span id="cb13-55"><a href="#cb13-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-56"><a href="#cb13-56" aria-hidden="true" tabindex="-1"></a>    sensitivity_rows.append({</span>
+<span id="cb13-57"><a href="#cb13-57" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Parameter"</span>: row[<span class="st">"Parameter"</span>],</span>
+<span id="cb13-58"><a href="#cb13-58" aria-hidden="true" tabindex="-1"></a>        <span class="st">"low_npv"</span>: low_npv,</span>
+<span id="cb13-59"><a href="#cb13-59" aria-hidden="true" tabindex="-1"></a>        <span class="st">"high_npv"</span>: high_npv,</span>
+<span id="cb13-60"><a href="#cb13-60" aria-hidden="true" tabindex="-1"></a>        <span class="st">"range"</span>: <span class="bu">abs</span>(high_npv <span class="op">-</span> low_npv)</span>
+<span id="cb13-61"><a href="#cb13-61" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb13-62"><a href="#cb13-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-63"><a href="#cb13-63" aria-hidden="true" tabindex="-1"></a>sensitivity_tbl <span class="op">=</span> pd.DataFrame(sensitivity_rows).sort_values(<span class="st">"range"</span>)</span>
+<span id="cb13-64"><a href="#cb13-64" aria-hidden="true" tabindex="-1"></a>sensitivity_tbl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tornado-prep" class="cell-output cell-output-display" data-execution_count="13">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Parameter</th>
+<th data-quarto-table-cell-role="th">low_npv</th>
+<th data-quarto-table-cell-role="th">high_npv</th>
+<th data-quarto-table-cell-role="th">range</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">3</th>
+<td>Productivity Gain</td>
+<td>856,789.52</td>
+<td>1,228,050.20</td>
+<td>371,260.68</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">4</th>
+<td>EV Operating Costs</td>
+<td>828,231.01</td>
+<td>1,256,608.71</td>
+<td>428,377.70</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">5</th>
+<td>Salvage Value</td>
+<td>806,469.76</td>
+<td>1,278,369.96</td>
+<td>471,900.21</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Maintenance Savings</td>
+<td>785,393.24</td>
+<td>1,299,446.48</td>
+<td>514,053.24</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Carbon Revenue</td>
+<td>699,717.70</td>
+<td>1,385,122.02</td>
+<td>685,404.32</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">6</th>
+<td>Discount Rate</td>
+<td>1,460,781.74</td>
+<td>650,709.27</td>
+<td>810,072.46</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Fuel Savings</td>
+<td>271,340.00</td>
+<td>1,813,499.73</td>
+<td>1,542,159.73</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-fig-tornado" class="cell" data-execution_count="14">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>params <span class="op">=</span> sensitivity_tbl[<span class="st">"Parameter"</span>]</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> np.arange(<span class="bu">len</span>(params))</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, (_, row) <span class="kw">in</span> <span class="bu">enumerate</span>(sensitivity_tbl.iterrows()):</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    ax.hlines(y<span class="op">=</span>i, xmin<span class="op">=</span>row[<span class="st">"low_npv"</span>], xmax<span class="op">=</span>row[<span class="st">"high_npv"</span>], linewidth<span class="op">=</span><span class="dv">6</span>)</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>ax.axvline(base_scalar, linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>ax.set_yticks(y)</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>ax.set_yticklabels(params)</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>ax.xaxis.set_major_formatter(FuncFormatter(dollarM))</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Sensitivity of NPV to Key Inputs"</span>)</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"NPV"</span>)</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">""</span>)</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-tornado" class="quarto-float quarto-figure quarto-figure-center anchored" height="523" width="914">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tornado-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="investment_case_study_python_files/figure-html/fig-tornado-output-1.png" id="fig-tornado" width="914" height="523" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig quarto-uncaptioned" id="fig-tornado-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.4
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="raroc-style-analysis" class="level2" data-number="7.13">
+<h2 data-number="7.13" class="anchored" data-anchor-id="raroc-style-analysis"><span class="header-section-number">7.13</span> RAROC-Style Analysis</h2>
+<p>RAROC stands for <strong>Risk-Adjusted Return on Capital</strong>. There are many ways organizations implement it. In this case, we use a simplified classroom version.</p>
+<p>The idea is:</p>
+<ul>
+<li>estimate the expected value created</li>
+<li>estimate how much economic capital is needed to support the downside risk</li>
+<li>compare the resulting risk-adjusted return to a hurdle rate</li>
+</ul>
+<div id="cell-raroc" class="cell" data-execution_count="15">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>RISK_FREE <span class="op">=</span> <span class="fl">0.04</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>HURDLE <span class="op">=</span> <span class="fl">0.12</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>var_99 <span class="op">=</span> np.quantile(sim_npv, <span class="fl">0.01</span>)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>ec_var <span class="op">=</span> <span class="bu">max</span>(<span class="dv">0</span>, npv_mean <span class="op">-</span> var_99)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>var_975 <span class="op">=</span> np.quantile(sim_npv, <span class="fl">0.025</span>)</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>cvar_975 <span class="op">=</span> sim_npv[sim_npv <span class="op">&lt;=</span> var_975].mean()</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>ec_cvar <span class="op">=</span> <span class="bu">max</span>(<span class="dv">0</span>, npv_mean <span class="op">-</span> cvar_975)</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>annual_risk_adj_revenue <span class="op">=</span> npv_mean <span class="op">/</span> LIFE</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>raroc_var <span class="op">=</span> (annual_risk_adj_revenue <span class="op">+</span> ec_var <span class="op">*</span> RISK_FREE) <span class="op">/</span> ec_var</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>raroc_cvar <span class="op">=</span> (annual_risk_adj_revenue <span class="op">+</span> ec_cvar <span class="op">*</span> RISK_FREE) <span class="op">/</span> ec_cvar</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>raroc_tbl <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Metric"</span>: [</span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Expected NPV"</span>,</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Annualized expected value proxy"</span>,</span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Economic capital (VaR-based)"</span>,</span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Economic capital (CVaR-based)"</span>,</span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>        <span class="st">"RAROC using VaR capital"</span>,</span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>        <span class="st">"RAROC using CVaR capital"</span>,</span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Hurdle rate"</span></span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>: [</span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_mean),</span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a>        dollar0(annual_risk_adj_revenue),</span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>        dollar0(ec_var),</span>
+<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a>        dollar0(ec_cvar),</span>
+<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a>        pct1(raroc_var),</span>
+<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a>        pct1(raroc_cvar),</span>
+<span id="cb15-33"><a href="#cb15-33" aria-hidden="true" tabindex="-1"></a>        pct1(HURDLE)</span>
+<span id="cb15-34"><a href="#cb15-34" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb15-35"><a href="#cb15-35" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb15-36"><a href="#cb15-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-37"><a href="#cb15-37" aria-hidden="true" tabindex="-1"></a>raroc_tbl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="raroc" class="cell-output cell-output-display" data-execution_count="15">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Metric</th>
+<th data-quarto-table-cell-role="th">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Expected NPV</td>
+<td>$1,053,761</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Annualized expected value proxy</td>
+<td>$210,752</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Economic capital (VaR-based)</td>
+<td>$2,330,606</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>Economic capital (CVaR-based)</td>
+<td>$2,346,711</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>RAROC using VaR capital</td>
+<td>13.0%</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">5</th>
+<td>RAROC using CVaR capital</td>
+<td>13.0%</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">6</th>
+<td>Hurdle rate</td>
+<td>12.0%</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="scenario-analysis" class="level2" data-number="7.14">
+<h2 data-number="7.14" class="anchored" data-anchor-id="scenario-analysis"><span class="header-section-number">7.14</span> Scenario Analysis</h2>
+<p>Besides simulation, managers often want named scenarios they can discuss in meetings.</p>
+<p>Here we build three explicit cases:</p>
+<ul>
+<li><strong>Bear case</strong>: weaker savings, higher costs, higher discount rate</li>
+<li><strong>Base case</strong>: original assumptions</li>
+<li><strong>Bull case</strong>: stronger savings, lower costs, lower discount rate</li>
+</ul>
+<div id="cell-scenarios" class="cell" data-execution_count="16">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>scenario_tbl <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Scenario"</span>: [<span class="st">"Bear Case"</span>, <span class="st">"Base Case"</span>, <span class="st">"Bull Case"</span>],</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"fuel"</span>: [<span class="dv">1_400_000</span>, <span class="dv">2_160_000</span>, <span class="dv">2_700_000</span>],</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"maint"</span>: [<span class="dv">550_000</span>, <span class="dv">720_000</span>, <span class="dv">900_000</span>],</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"carbon"</span>: [<span class="dv">180_000</span>, <span class="dv">340_000</span>, <span class="dv">520_000</span>],</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"prod"</span>: [<span class="dv">150_000</span>, <span class="dv">240_000</span>, <span class="dv">340_000</span>],</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"opex"</span>: [<span class="op">-</span><span class="dv">620_000</span>, <span class="op">-</span><span class="dv">510_000</span>, <span class="op">-</span><span class="dv">400_000</span>],</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"salv"</span>: [<span class="dv">1_100_000</span>, <span class="dv">1_800_000</span>, <span class="dv">2_400_000</span>],</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"wacc"</span>: [<span class="fl">0.13</span>, <span class="fl">0.10</span>, <span class="fl">0.08</span>]</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>scenario_tbl[<span class="st">"NPV"</span>] <span class="op">=</span> scenario_tbl.<span class="bu">apply</span>(</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">lambda</span> row: compute_npv_scalar(</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>        row[<span class="st">"fuel"</span>], row[<span class="st">"maint"</span>], row[<span class="st">"carbon"</span>], row[<span class="st">"prod"</span>],</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        row[<span class="st">"opex"</span>], row[<span class="st">"salv"</span>], row[<span class="st">"wacc"</span>]</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>    axis<span class="op">=</span><span class="dv">1</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>scenario_display <span class="op">=</span> scenario_tbl[[<span class="st">"Scenario"</span>, <span class="st">"NPV"</span>]].copy()</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>scenario_display[<span class="st">"NPV"</span>] <span class="op">=</span> scenario_display[<span class="st">"NPV"</span>].<span class="bu">map</span>(dollar0)</span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>scenario_display</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="scenarios" class="cell-output cell-output-display" data-execution_count="16">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Scenario</th>
+<th data-quarto-table-cell-role="th">NPV</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Bear Case</td>
+<td>$-3,510,127</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Base Case</td>
+<td>$1,042,420</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Bull Case</td>
+<td>$5,356,765</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<div id="cell-fig-scenarios" class="cell" data-execution_count="17">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>ax.bar(scenario_tbl[<span class="st">"Scenario"</span>], scenario_tbl[<span class="st">"NPV"</span>])</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>ax.axhline(<span class="dv">0</span>, linestyle<span class="op">=</span><span class="st">"--"</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>ax.yaxis.set_major_formatter(FuncFormatter(dollarM))</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Bear, Base, and Bull Scenario NPVs"</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">""</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"NPV"</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-scenarios" class="quarto-float quarto-figure quarto-figure-center anchored" height="505" width="837">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-scenarios-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="investment_case_study_python_files/figure-html/fig-scenarios-output-1.png" id="fig-scenarios" width="837" height="505" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig quarto-uncaptioned" id="fig-scenarios-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.5
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="final-decision-scorecard" class="level2" data-number="7.15">
+<h2 data-number="7.15" class="anchored" data-anchor-id="final-decision-scorecard"><span class="header-section-number">7.15</span> Final Decision Scorecard</h2>
+<div id="cell-final-scorecard" class="cell" data-execution_count="18">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>BOARD_THRESHOLD <span class="op">=</span> <span class="dv">2_000_000</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>var_loss_95 <span class="op">=</span> npv_mean <span class="op">-</span> var_95</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>cvar_loss_95 <span class="op">=</span> npv_mean <span class="op">-</span> cvar_95</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>scorecard_tbl <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Metric"</span>: [</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Base-case NPV"</span>,</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Mean simulated NPV"</span>,</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Probability NPV &gt; 0"</span>,</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"IRR"</span>,</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"95% VaR loss vs mean"</span>,</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"95% CVaR loss vs mean"</span>,</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Board VaR threshold"</span>,</span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>        <span class="st">"RAROC (CVaR-based)"</span>,</span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Hurdle rate"</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>: [</span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_base),</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>        dollar0(npv_mean),</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>        pct1(prob_pos),</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>        pct1(irr),</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>        dollar0(var_loss_95),</span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>        dollar0(cvar_loss_95),</span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>        dollar0(BOARD_THRESHOLD),</span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>        pct1(raroc_cvar),</span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>        pct1(HURDLE)</span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>scorecard_tbl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="final-scorecard" class="cell-output cell-output-display" data-execution_count="18">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Metric</th>
+<th data-quarto-table-cell-role="th">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Base-case NPV</td>
+<td>$1,042,420</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Mean simulated NPV</td>
+<td>$1,053,761</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Probability NPV &gt; 0</td>
+<td>84.4%</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>IRR</td>
+<td>14.2%</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>95% VaR loss vs mean</td>
+<td>$1,679,964</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">5</th>
+<td>95% CVaR loss vs mean</td>
+<td>$2,083,518</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">6</th>
+<td>Board VaR threshold</td>
+<td>$2,000,000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">7</th>
+<td>RAROC (CVaR-based)</td>
+<td>13.0%</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">8</th>
+<td>Hurdle rate</td>
+<td>12.0%</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="recommendation" class="level2" data-number="7.16">
+<h2 data-number="7.16" class="anchored" data-anchor-id="recommendation"><span class="header-section-number">7.16</span> Recommendation</h2>
+<div id="final-recommendation" class="cell" data-execution_count="19">
+<details open="" class="code-fold">
+<summary>Show code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>all_pass <span class="op">=</span> <span class="bu">all</span>([</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    npv_base <span class="op">&gt;</span> <span class="dv">0</span>,</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    npv_mean <span class="op">&gt;</span> <span class="dv">0</span>,</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>    prob_pos <span class="op">&gt;</span> <span class="fl">0.50</span>,</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>    irr <span class="op">&gt;</span> WACC,</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    var_loss_95 <span class="op">&lt;</span> BOARD_THRESHOLD,</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    raroc_cvar <span class="op">&gt;</span> HURDLE</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> all_pass:</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Recommendation: INVEST</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Recommendation: REJECT or REQUIRE FURTHER REVIEW</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Why?"</span>)</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"- The base-case NPV is positive."</span>)</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"- The average simulated NPV is positive."</span>)</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"- The probability of a positive NPV is above 50%."</span>)</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"- IRR exceeds the discount rate."</span>)</span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"- The 95% VaR loss is compared against the board threshold."</span>)</span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"- The simplified RAROC exceeds the hurdle rate."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>Recommendation: INVEST
+
+Why?
+- The base-case NPV is positive.
+- The average simulated NPV is positive.
+- The probability of a positive NPV is above 50%.
+- IRR exceeds the discount rate.
+- The 95% VaR loss is compared against the board threshold.
+- The simplified RAROC exceeds the hurdle rate.</code></pre>
+</div>
+</div>
+</section>
+<section id="key-takeaways" class="level2" data-number="7.17">
+<h2 data-number="7.17" class="anchored" data-anchor-id="key-takeaways"><span class="header-section-number">7.17</span> Key Takeaways</h2>
+<ol type="1">
+<li><strong>NPV is the starting point, not the ending point.</strong> A single NPV is useful, but it hides uncertainty.</li>
+<li><strong>Monte Carlo simulation turns one estimate into a distribution.</strong> That lets us talk about probability, downside, and tail risk.</li>
+<li><strong>VaR and CVaR are not the same.</strong> VaR gives a cutoff; CVaR gives the average severity beyond that cutoff.</li>
+<li><strong>RAROC adds a capital-efficiency lens.</strong> It helps connect return to the capital needed to support risk.</li>
+<li><strong>Scenario analysis is still valuable.</strong> Even with simulation, named scenarios help decision-makers discuss what could go right or wrong.</li>
+</ol>
+</section>
+<section id="appendix-full-notes-on-the-logic" class="level2" data-number="7.18">
+<h2 data-number="7.18" class="anchored" data-anchor-id="appendix-full-notes-on-the-logic"><span class="header-section-number">7.18</span> Appendix: Full Notes on the Logic</h2>
+<section id="npv-logic" class="level3" data-number="7.18.1">
+<h3 data-number="7.18.1" class="anchored" data-anchor-id="npv-logic"><span class="header-section-number">7.18.1</span> NPV Logic</h3>
+<p>For each year, we:</p>
+<ul>
+<li>estimate operating benefits and costs</li>
+<li>compute earnings before tax</li>
+<li>apply taxes</li>
+<li>add any residual value in the final year</li>
+<li>discount the resulting cash flow back to today</li>
+</ul>
+<p>Then we subtract the initial investment.</p>
+</section>
+<section id="simulation-logic" class="level3" data-number="7.18.2">
+<h3 data-number="7.18.2" class="anchored" data-anchor-id="simulation-logic"><span class="header-section-number">7.18.2</span> Simulation Logic</h3>
+<p>For each simulation, we:</p>
+<ul>
+<li>draw uncertain inputs from probability distributions</li>
+<li>rebuild the 5-year cash flows</li>
+<li>discount those cash flows</li>
+<li>store the resulting NPV</li>
+</ul>
+<p>After many runs, we summarize the distribution.</p>
+</section>
+<section id="var-and-cvar-logic" class="level3" data-number="7.18.3">
+<h3 data-number="7.18.3" class="anchored" data-anchor-id="var-and-cvar-logic"><span class="header-section-number">7.18.3</span> VaR and CVaR Logic</h3>
+<p>At the 95% level:</p>
+<ul>
+<li><strong>VaR</strong> is the 5th percentile NPV</li>
+<li><strong>CVaR</strong> is the average NPV among all observations at or below that 5th percentile</li>
+</ul>
+<p>That is why CVaR is usually more conservative.</p>
+</section>
+<section id="raroc-logic-in-this-file" class="level3" data-number="7.18.4">
+<h3 data-number="7.18.4" class="anchored" data-anchor-id="raroc-logic-in-this-file"><span class="header-section-number">7.18.4</span> RAROC Logic in This File</h3>
+<p>This file uses a simplified educational version of RAROC. In real organizations, the exact formula can differ. What matters here is the intuition:</p>
+<ul>
+<li>more expected value helps</li>
+<li>more required economic capital hurts</li>
+<li>higher risk-adjusted return relative to the hurdle rate supports approval</li>
+</ul>
+</section>
+</section>
+<section id="suggested-extensions" class="level2" data-number="7.19">
+<h2 data-number="7.19" class="anchored" data-anchor-id="suggested-extensions"><span class="header-section-number">7.19</span> Suggested Extensions</h2>
+<p>You could extend this file by adding:</p>
+<ul>
+<li>correlated simulation inputs using Cholesky decomposition</li>
+<li>depreciation and tax shields</li>
+<li>financing structure and debt effects</li>
+<li>comparison of multiple competing projects</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./st2_r.html" class="pagination-link" aria-label="Simulation for Theory Understanding &amp; Model Validation (R)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Simulation for Theory Understanding &amp; Model Validation (R)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./investment_case_study_R.html" class="pagination-link" aria-label="Investment Decision Case Study in R">
+        <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Investment Decision Case Study in R</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
